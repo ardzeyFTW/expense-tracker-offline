@@ -1,0 +1,22 @@
+node_modules
+dist
+dist-ssr
+.env
+.env.local
+.firebase
+*.local
+firebase-debug.log
+
+# Private Firebase & personal data
+android/app/google-services.json
+scripts/ate-nene-2023-2026.json
+
+# Android build artifacts & signing keys
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/app/src/main/assets/public/
+*.apk
+*.keystore
+*.jks

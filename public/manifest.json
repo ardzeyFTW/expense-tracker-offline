@@ -1,0 +1,25 @@
+{
+  "name": "Expense Tracker",
+  "short_name": "Expenses",
+  "description": "Minimalist tablet-first expense tracker with folders, running totals, analytics, and calendar.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#F5F5F7",
+  "background_color": "#F5F5F7",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
