@@ -9,21 +9,10 @@ import { SettingsView } from './components/settings/SettingsView';
 import { CreateTrackerModal } from './components/modals/CreateTrackerModal';
 import { CreateFolderModal } from './components/modals/CreateFolderModal';
 import { GlobalSearchModal } from './components/modals/GlobalSearchModal';
-import { AuthModal } from './components/modals/AuthModal';
-import { AccountModal } from './components/modals/AccountModal';
-import { UpdateModal } from './components/modals/UpdateModal';
-import {
-  checkForOtaUpdate,
-  cleanupOldOtaApks,
-  getInstalledVersion,
-  isOtaSupported,
-  type AppVersionInfo,
-  type ReleaseManifest,
-} from './lib/otaUpdater';
 import type { ActiveView, ExpenseEntry, Folder, Tracker } from './types';
 
 export default function App() {
-  const { trackers, toast, dismissToast, showToast } = useApp();
+  const { trackers, toast, dismissToast } = useApp();
   const mainRef = useRef<HTMLElement | null>(null);
 
   const [activeView, setActiveView] = useState<ActiveView>({ kind: 'home' });
@@ -31,11 +20,6 @@ export default function App() {
 
   // Modals & sheets
   const [searchOpen, setSearchOpen] = useState(false);
-  const [authOpen, setAuthOpen] = useState(false);
-  const [accountOpen, setAccountOpen] = useState(false);
-  const [otaCurrent, setOtaCurrent] = useState<AppVersionInfo | null>(null);
-  const [otaLatest, setOtaLatest] = useState<ReleaseManifest | null>(null);
-  const [updateModalOpen, setUpdateModalOpen] = useState(false);
   const [trackerModalOpen, setTrackerModalOpen] = useState(false);
   const [editingTracker, setEditingTracker] = useState<Tracker | null>(null);
   const [defaultTrackerFolderId, setDefaultTrackerFolderId] = useState<string | null>(null);
@@ -63,62 +47,6 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
-
-  // Clean up old OTA APKs & silently check for updates on launch (native Android only)
-  useEffect(() => {
-    if (!isOtaSupported()) return;
-    let cancelled = false;
-    void cleanupOldOtaApks();
-    void getInstalledVersion()
-      .then((ver) => {
-        if (!cancelled) setOtaCurrent(ver);
-      })
-      .catch(() => {});
-
-    const timer = window.setTimeout(() => {
-      if (!navigator.onLine) return;
-      void checkForOtaUpdate()
-        .then((res) => {
-          if (cancelled) return;
-          setOtaCurrent(res.current);
-          if (res.available && res.latest) {
-            setOtaLatest(res.latest);
-            setUpdateModalOpen(true);
-          }
-        })
-        .catch(() => {
-          // Stay silent on background launch check errors
-        });
-    }, 1500);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, []);
-
-  const handleManualUpdateCheck = async () => {
-    if (!isOtaSupported()) {
-      showToast('You are using the web version — it updates automatically.');
-      return;
-    }
-    if (!navigator.onLine) {
-      showToast('No internet connection right now. Please try again when online.');
-      return;
-    }
-    try {
-      const res = await checkForOtaUpdate();
-      setOtaCurrent(res.current);
-      if (res.available && res.latest) {
-        setOtaLatest(res.latest);
-        setUpdateModalOpen(true);
-      } else {
-        showToast(`You're on the latest version (v${res.current.versionName}).`);
-      }
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not check for updates.');
-    }
-  };
 
   const activeTracker = useMemo(() => {
     if (activeView.kind !== 'tracker') return null;
@@ -174,8 +102,8 @@ export default function App() {
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         onOpenSearch={() => setSearchOpen(true)}
-        onOpenAuth={() => setAuthOpen(true)}
-        onOpenAccount={() => setAccountOpen(true)}
+        onOpenAuth={() => {}}
+        onOpenAccount={() => {}}
         onCreateTracker={handleOpenCreateTracker}
         onCreateFolder={handleOpenCreateFolder}
         onEditFolder={handleOpenEditFolder}
@@ -218,19 +146,7 @@ export default function App() {
             />
           )}
 
-          {activeView.kind === 'settings' && (
-            <SettingsView
-              onOpenAuth={() => setAuthOpen(true)}
-              onCheckForUpdates={handleManualUpdateCheck}
-              appVersionLabel={
-                otaCurrent && otaCurrent.versionCode > 0
-                  ? `v${otaCurrent.versionName}`
-                  : isOtaSupported()
-                  ? 'v1.0'
-                  : 'Web'
-              }
-            />
-          )}
+          {activeView.kind === 'settings' && <SettingsView />}
 
           {activeView.kind === 'tracker' && activeTracker ? (
             <TrackerView
@@ -324,16 +240,6 @@ export default function App() {
         }}
       />
 
-      <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} />
-
-      <AccountModal isOpen={accountOpen} onClose={() => setAccountOpen(false)} />
-
-      <UpdateModal
-        isOpen={updateModalOpen}
-        current={otaCurrent}
-        latest={otaLatest}
-        onClose={() => setUpdateModalOpen(false)}
-      />
     </div>
   );
 }

@@ -1,23 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  createUserWithEmailAndPassword,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  signInWithCredential,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut as firebaseSignOut,
-  type User,
-} from 'firebase/auth';
-import {
-  collection,
-  deleteDoc,
-  doc,
-  onSnapshot,
-  setDoc,
-} from 'firebase/firestore';
 import { Capacitor } from '@capacitor/core';
-import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import {
   DEFAULT_SETTINGS,
@@ -27,19 +9,9 @@ import {
   type Tracker,
   type UserSettings,
 } from '../types';
-import { auth, db, googleProvider, isFirebaseConfigured } from '../lib/firebase';
 import { generateId, getCurrentTimeHHMM, getMonthKey } from '../lib/format';
 import { createSeedData } from '../lib/seedData';
-import {
-  enqueueOp,
-  loadSyncMeta,
-  mergeRecordsLWW,
-  removeCompletedOps,
-  saveSyncMeta,
-  type SyncEntity,
-  type SyncMeta,
-  type SyncStatus,
-} from '../lib/offlineSync';
+import type { SyncStatus } from '../lib/offlineSync';
 
 const LS_KEYS = {
   folders: 'expense-tracker:folders',
@@ -68,36 +40,6 @@ function writeLS<T>(key: string, value: T): void {
   }
 }
 
-function friendlyAuthError(err: unknown): string {
-  const code =
-    typeof err === 'object' && err !== null && 'code' in err
-      ? String((err as { code: unknown }).code)
-      : '';
-  if (
-    code === 'auth/invalid-credential' ||
-    code === 'auth/wrong-password' ||
-    code === 'auth/user-not-found'
-  ) {
-    return 'Incorrect email or password.';
-  }
-  if (code === 'auth/email-already-in-use') {
-    return 'That email already has an account — try signing in instead.';
-  }
-  if (code === 'auth/weak-password') {
-    return 'Password must be at least 6 characters.';
-  }
-  if (code === 'auth/invalid-email') {
-    return 'Please enter a valid email address.';
-  }
-  if (code === 'auth/network-request-failed') {
-    return 'No internet connection right now. Please try again when online.';
-  }
-  if (code === 'auth/too-many-requests') {
-    return 'Too many attempts. Please wait a moment and try again.';
-  }
-  return 'Could not sign in. Please check your email and password.';
-}
-
 function normalizeDateFormat(val: unknown): UserSettings['dateFormat'] {
   if (
     val === 'MMM D, YYYY' ||
@@ -108,31 +50,6 @@ function normalizeDateFormat(val: unknown): UserSettings['dateFormat'] {
     return val;
   }
   return 'MMM D, YYYY';
-}
-
-function buildSettingsPayload(s: UserSettings): UserSettings {
-  return {
-    currency: s.currency,
-    theme: s.theme,
-    calendarStyle: s.calendarStyle,
-    runningTotalMode: s.runningTotalMode,
-    calculatorSide: s.calculatorSide === 'right' ? 'right' : 'left',
-    dateFormat: normalizeDateFormat(s.dateFormat),
-    showTime: Boolean(s.showTime),
-    groupGaps: Boolean(s.groupGaps),
-    customTags:
-      Array.isArray(s.customTags) && s.customTags.length > 0
-        ? s.customTags
-        : DEFAULT_SETTINGS.customTags,
-    dashboardWidgets: {
-      kpis: Boolean(s.dashboardWidgets.kpis),
-      calendar: Boolean(s.dashboardWidgets.calendar),
-      monthlyBar: Boolean(s.dashboardWidgets.monthlyBar),
-      breakdownDonut: Boolean(s.dashboardWidgets.breakdownDonut),
-      trendLine: Boolean(s.dashboardWidgets.trendLine),
-      recentEntries: Boolean(s.dashboardWidgets.recentEntries),
-    },
-  };
 }
 
 function loadInitialLocalState() {
@@ -177,6 +94,13 @@ function loadInitialLocalState() {
   };
 }
 
+export interface LocalUser {
+  uid: string;
+  email: string | null;
+  displayName: string | null;
+  photoURL: string | null;
+}
+
 export interface ToastMessage {
   id: string;
   message: string;
@@ -185,7 +109,7 @@ export interface ToastMessage {
 }
 
 interface AppContextValue {
-  user: User | null;
+  user: LocalUser | null;
   authLoading: boolean;
   authError: string | null;
   clearAuthError: () => void;
@@ -248,46 +172,24 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const initialLocal = useMemo(() => loadInitialLocalState(), []);
-  const initialSyncMeta = useMemo(() => loadSyncMeta(), []);
-
-  const [user, setUser] = useState<User | null>(null);
-  const [authLoading, setAuthLoading] = useState<boolean>(isFirebaseConfigured);
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [isOnline, setIsOnline] = useState<boolean>(
-    typeof navigator !== 'undefined' ? navigator.onLine : true
-  );
 
   const [folders, setFolders] = useState<Folder[]>(initialLocal.folders);
   const [trackers, setTrackers] = useState<Tracker[]>(initialLocal.trackers);
   const [entries, setEntries] = useState<ExpenseEntry[]>(initialLocal.entries);
   const [settings, setSettings] = useState<UserSettings>(initialLocal.settings);
 
-  const [syncMeta, setSyncMeta] = useState<SyncMeta>(initialSyncMeta);
-  const [syncStatus, setSyncStatus] = useState<SyncStatus>(
-    isFirebaseConfigured ? (navigator.onLine ? 'saved_local' : 'offline_queued') : 'saved_local'
-  );
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  // Refs for latest state inside async sync callbacks
   const foldersRef = useRef(folders);
   const trackersRef = useRef(trackers);
   const entriesRef = useRef(entries);
   const settingsRef = useRef(settings);
-  const syncMetaRef = useRef(syncMeta);
-  const flushingRef = useRef(false);
-  const seededUidRef = useRef<string | null>(null);
 
   foldersRef.current = folders;
   trackersRef.current = trackers;
   entriesRef.current = entries;
   settingsRef.current = settings;
-  syncMetaRef.current = syncMeta;
-
-  const isCloudMode = Boolean(isFirebaseConfigured && db && user);
-  const pendingCount = syncMeta.pendingOps.length;
-
-  const clearAuthError = useCallback(() => setAuthError(null), []);
 
   const dismissToast = useCallback(() => {
     if (toastTimerRef.current) {
@@ -317,27 +219,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  // Cleanup toast timer on unmount
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     };
   }, []);
-
-  // Online / offline listeners
-  useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => {
-      setIsOnline(false);
-      if (isCloudMode) setSyncStatus('offline_queued');
-    };
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, [isCloudMode]);
 
   // Sync theme class on <html> and native Android status bar
   useEffect(() => {
@@ -350,7 +236,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       root.classList.toggle('dark', useDark);
 
       if (Capacitor.isNativePlatform()) {
-        // Style.Light draws dark icons for light backgrounds; Style.Dark draws white icons for dark backgrounds.
         StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
         StatusBar.setStyle({ style: useDark ? Style.Dark : Style.Light }).catch(() => {});
         StatusBar.setBackgroundColor({ color: useDark ? '#000000' : '#F5F5F7' }).catch(() => {});
@@ -365,7 +250,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return undefined;
   }, [settings.theme]);
 
-  // Always persist local state first (true offline-first)
   useEffect(() => {
     writeLS(LS_KEYS.folders, folders);
   }, [folders]);
@@ -382,335 +266,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     writeLS(LS_KEYS.settings, settings);
   }, [settings]);
 
-  const queueLocalChange = useCallback(
-    (entity: SyncEntity, docId: string, action: 'upsert' | 'delete', timestamp = Date.now()) => {
-      if (!isCloudMode) return;
-      const next = enqueueOp(syncMetaRef.current, entity, docId, action, timestamp);
-      syncMetaRef.current = next;
-      setSyncMeta(next);
-      if (!navigator.onLine) {
-        setSyncStatus('offline_queued');
-      }
-    },
-    [isCloudMode]
-  );
-
-  // Flush pending offline operations to Firestore using strict schema payloads
-  const syncNow = useCallback(async () => {
-    if (!isCloudMode || !db || !user || flushingRef.current) return;
-    if (!navigator.onLine) {
-      setSyncStatus('offline_queued');
-      return;
-    }
-
-    const ops = [...syncMetaRef.current.pendingOps];
-    if (ops.length === 0) {
-      setSyncStatus('synced');
-      return;
-    }
-
-    flushingRef.current = true;
-    setSyncStatus('syncing');
-
-    const completedIds = new Set<string>();
-    const uid = user.uid;
-    let hadError = false;
-
-    try {
-      for (const op of ops) {
-        if (op.action === 'delete') {
-          await deleteDoc(doc(db, 'users', uid, op.entity, op.docId));
-          completedIds.add(op.id);
-          continue;
-        }
-
-        if (op.entity === 'folders') {
-          const item = foldersRef.current.find((f) => f.id === op.docId);
-          if (item) {
-            const { id, ...data } = item;
-            await setDoc(doc(db, 'users', uid, 'folders', id), data);
-          }
-          completedIds.add(op.id);
-        } else if (op.entity === 'trackers') {
-          const item = trackersRef.current.find((t) => t.id === op.docId);
-          if (item) {
-            const { id, ...data } = item;
-            await setDoc(doc(db, 'users', uid, 'trackers', id), data);
-          }
-          completedIds.add(op.id);
-        } else if (op.entity === 'entries') {
-          const item = entriesRef.current.find((e) => e.id === op.docId);
-          if (item) {
-            const { id, ...data } = item;
-            await setDoc(doc(db, 'users', uid, 'entries', id), data);
-          }
-          completedIds.add(op.id);
-        } else if (op.entity === 'settings') {
-          await setDoc(
-            doc(db, 'users', uid, 'settings', 'preferences'),
-            buildSettingsPayload(settingsRef.current)
-          );
-          completedIds.add(op.id);
-        }
-      }
-
-      const nextMeta = removeCompletedOps(syncMetaRef.current, completedIds);
-      syncMetaRef.current = nextMeta;
-      setSyncMeta(nextMeta);
-      setSyncStatus(nextMeta.pendingOps.length === 0 ? 'synced' : 'offline_queued');
-    } catch (err) {
-      hadError = true;
-      console.error('[ExpenseTracker syncNow]', err);
-      if (completedIds.size > 0) {
-        const nextMeta = removeCompletedOps(syncMetaRef.current, completedIds);
-        syncMetaRef.current = nextMeta;
-        setSyncMeta(nextMeta);
-      }
-      setSyncStatus(navigator.onLine ? 'sync_error' : 'offline_queued');
-    } finally {
-      flushingRef.current = false;
-      if (!hadError && navigator.onLine && syncMetaRef.current.pendingOps.length > 0) {
-        void syncNow();
-      }
-    }
-  }, [isCloudMode, user]);
-
-  // Listen to Firebase Auth
-  useEffect(() => {
-    if (!isFirebaseConfigured || !auth) {
-      setAuthLoading(false);
-      return;
-    }
-    const unsub = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      setAuthLoading(false);
-      if (!u) {
-        seededUidRef.current = null;
-        setSyncStatus('saved_local');
-      }
-    });
-    return () => unsub();
-  }, []);
-
-  // Automatically flush queued changes when network returns
-  useEffect(() => {
-    if (isCloudMode && isOnline && syncMeta.pendingOps.length > 0) {
-      void syncNow();
-    } else if (isCloudMode && !isOnline) {
-      setSyncStatus('offline_queued');
-    } else if (!isCloudMode) {
-      setSyncStatus('saved_local');
-    }
-  }, [isCloudMode, isOnline, syncMeta.pendingOps.length, syncNow]);
-
-  // Subscribe to Firestore collections and merge using LWW (never wipes offline edits)
-  useEffect(() => {
-    if (!isCloudMode || !db || !user) return;
-    const uid = user.uid;
-
-    const unsubFolders = onSnapshot(
-      collection(db, 'users', uid, 'folders'),
-      (snap) => {
-        const remote: Folder[] = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<Folder, 'id'>),
-        }));
-        const merged = mergeRecordsLWW(
-          'folders',
-          foldersRef.current,
-          remote,
-          syncMetaRef.current.pendingOps,
-          syncMetaRef.current.localTimestamps
-        );
-        merged.sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt - b.createdAt);
-        foldersRef.current = merged;
-        setFolders(merged);
-      }
-    );
-
-    const unsubTrackers = onSnapshot(
-      collection(db, 'users', uid, 'trackers'),
-      (snap) => {
-        const remote: Tracker[] = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<Tracker, 'id'>),
-        }));
-
-        // First-time sign-in with an empty cloud account: push existing local data up safely
-        if (
-          remote.length === 0 &&
-          !snap.metadata.fromCache &&
-          seededUidRef.current !== uid &&
-          syncMetaRef.current.pendingOps.length === 0 &&
-          (foldersRef.current.length > 0 ||
-            trackersRef.current.length > 0 ||
-            entriesRef.current.length > 0)
-        ) {
-          seededUidRef.current = uid;
-          const now = Date.now();
-          let nextMeta = syncMetaRef.current;
-          for (const f of foldersRef.current) {
-            nextMeta = enqueueOp(nextMeta, 'folders', f.id, 'upsert', now);
-          }
-          for (const t of trackersRef.current) {
-            nextMeta = enqueueOp(nextMeta, 'trackers', t.id, 'upsert', now);
-          }
-          for (const e of entriesRef.current) {
-            nextMeta = enqueueOp(nextMeta, 'entries', e.id, 'upsert', now);
-          }
-          nextMeta = enqueueOp(nextMeta, 'settings', 'preferences', 'upsert', now);
-          syncMetaRef.current = nextMeta;
-          setSyncMeta(nextMeta);
-          if (navigator.onLine) void syncNow();
-          return;
-        }
-
-        const merged = mergeRecordsLWW(
-          'trackers',
-          trackersRef.current,
-          remote,
-          syncMetaRef.current.pendingOps,
-          syncMetaRef.current.localTimestamps
-        );
-        merged.sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt - b.createdAt);
-        trackersRef.current = merged;
-        setTrackers(merged);
-      }
-    );
-
-    const unsubEntries = onSnapshot(
-      collection(db, 'users', uid, 'entries'),
-      (snap) => {
-        const remote: ExpenseEntry[] = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<ExpenseEntry, 'id'>),
-        }));
-        const merged = mergeRecordsLWW(
-          'entries',
-          entriesRef.current,
-          remote,
-          syncMetaRef.current.pendingOps,
-          syncMetaRef.current.localTimestamps
-        );
-        entriesRef.current = merged;
-        setEntries(merged);
-        if (navigator.onLine && syncMetaRef.current.pendingOps.length === 0) {
-          setSyncStatus('synced');
-        }
-      }
-    );
-
-    const unsubSettings = onSnapshot(
-      doc(db, 'users', uid, 'settings', 'preferences'),
-      (snap) => {
-        const hasPendingSettings = syncMetaRef.current.pendingOps.some(
-          (op) => op.entity === 'settings'
-        );
-        if (hasPendingSettings) return;
-        if (snap.exists()) {
-          const data = snap.data() as Partial<UserSettings>;
-          const merged: UserSettings = {
-            ...DEFAULT_SETTINGS,
-            ...data,
-            calculatorSide: data.calculatorSide === 'right' ? 'right' : 'left',
-            dateFormat: normalizeDateFormat(data.dateFormat),
-            customTags:
-              Array.isArray(data.customTags) && data.customTags.length > 0
-                ? data.customTags
-                : DEFAULT_SETTINGS.customTags,
-            dashboardWidgets: {
-              ...DEFAULT_SETTINGS.dashboardWidgets,
-              ...(data.dashboardWidgets ?? {}),
-            },
-          };
-          settingsRef.current = merged;
-          setSettings(merged);
-        }
-      }
-    );
-
-    return () => {
-      unsubFolders();
-      unsubTrackers();
-      unsubEntries();
-      unsubSettings();
-    };
-  }, [isCloudMode, syncNow, user]);
-
-  const signInWithGoogle = useCallback(async (): Promise<boolean> => {
-    if (!auth || !googleProvider) {
-      setAuthError('Cloud backup is not set up yet. Your data is safely saved on this device.');
-      return false;
-    }
-    setAuthError(null);
-    try {
-      if (Capacitor.isNativePlatform()) {
-        const result = await FirebaseAuthentication.signInWithGoogle();
-        const idToken = result.credential?.idToken;
-        if (!idToken) {
-          setAuthError('Google sign-in did not return a token. Please try again.');
-          return false;
-        }
-        const credential = GoogleAuthProvider.credential(idToken);
-        await signInWithCredential(auth, credential);
-      } else {
-        await signInWithPopup(auth, googleProvider);
-      }
-      showToast('Signed in with Google — cloud backup is active.');
-      return true;
-    } catch (err) {
-      setAuthError(friendlyAuthError(err));
-      return false;
-    }
-  }, [showToast]);
-
-  const signInWithEmail = useCallback(
-    async (email: string, password: string): Promise<boolean> => {
-      if (!auth) {
-        setAuthError('Cloud backup is not set up yet.');
-        return false;
-      }
-      setAuthError(null);
-      try {
-        await signInWithEmailAndPassword(auth, email, password);
-        showToast('Signed in — cloud backup is active.');
-        return true;
-      } catch (err) {
-        setAuthError(friendlyAuthError(err));
-        return false;
-      }
-    },
-    [showToast]
-  );
-
-  const signUpWithEmail = useCallback(
-    async (email: string, password: string): Promise<boolean> => {
-      if (!auth) {
-        setAuthError('Cloud backup is not set up yet.');
-        return false;
-      }
-      setAuthError(null);
-      try {
-        await createUserWithEmailAndPassword(auth, email, password);
-        showToast('Account created — syncing your local data now.');
-        return true;
-      } catch (err) {
-        setAuthError(friendlyAuthError(err));
-        return false;
-      }
-    },
-    [showToast]
-  );
-
-  const signOut = useCallback(async () => {
-    if (!auth) return;
-    setAuthError(null);
-    if (Capacitor.isNativePlatform()) {
-      await FirebaseAuthentication.signOut().catch(() => {});
-    }
-    await firebaseSignOut(auth);
-    showToast('Signed out. Data remains saved on this tablet.');
-  }, [showToast]);
+  const clearAuthError = useCallback(() => {}, []);
+  const syncNow = useCallback(async () => {}, []);
+  const signInWithGoogle = useCallback(async () => false, []);
+  const signInWithEmail = useCallback(async () => false, []);
+  const signUpWithEmail = useCallback(async () => false, []);
+  const signOut = useCallback(async () => {}, []);
 
   const exportBackupJson = useCallback((): string => {
     return JSON.stringify(
@@ -770,7 +331,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       let addedFolders = 0;
       let addedTrackers = 0;
       let addedEntries = 0;
-      let nextMeta = syncMetaRef.current;
 
       for (const f of parsed.folders ?? []) {
         if (!f?.name?.trim()) continue;
@@ -788,7 +348,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         folderById.set(folder.id, folder);
         folderByName.set(folder.name.toLowerCase(), folder);
         addedFolders++;
-        if (isCloudMode) nextMeta = enqueueOp(nextMeta, 'folders', folder.id, 'upsert', now);
       }
 
       for (const t of parsed.trackers ?? []) {
@@ -813,7 +372,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         trackerById.set(tracker.id, tracker);
         trackerByName.set(tracker.name.toLowerCase(), tracker);
         addedTrackers++;
-        if (isCloudMode) nextMeta = enqueueOp(nextMeta, 'trackers', tracker.id, 'upsert', now);
       }
 
       for (const e of parsed.entries ?? []) {
@@ -839,9 +397,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           trackerById.set(targetTracker.id, targetTracker);
           trackerByName.set(targetTracker.name.toLowerCase(), targetTracker);
           addedTrackers++;
-          if (isCloudMode) {
-            nextMeta = enqueueOp(nextMeta, 'trackers', targetTracker.id, 'upsert', now);
-          }
         }
 
         if (!targetTracker) continue;
@@ -860,7 +415,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         nextEntries.push(entry);
         entryIds.add(entry.id);
         addedEntries++;
-        if (isCloudMode) nextMeta = enqueueOp(nextMeta, 'entries', entry.id, 'upsert', now);
       }
 
       foldersRef.current = nextFolders;
@@ -873,12 +427,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setTrackers(nextTrackers);
       setEntries(nextEntries);
 
-      if (isCloudMode) {
-        syncMetaRef.current = nextMeta;
-        setSyncMeta(nextMeta);
-        if (navigator.onLine) void syncNow();
-      }
-
       showToast(
         `Imported ${addedEntries} ${addedEntries === 1 ? 'entry' : 'entries'}${
           addedTrackers > 0 ? ` and ${addedTrackers} new tracker(s)` : ''
@@ -886,7 +434,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       );
       return { folders: addedFolders, trackers: addedTrackers, entries: addedEntries };
     },
-    [isCloudMode, showToast, syncNow]
+    [showToast]
   );
 
   const addFolder = useCallback(
@@ -903,32 +451,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       foldersRef.current = next;
       writeLS(LS_KEYS.folders, next);
       setFolders(next);
-      queueLocalChange('folders', folder.id, 'upsert', now);
-      if (isCloudMode && navigator.onLine) void syncNow();
       return folder;
     },
-    [isCloudMode, queueLocalChange, syncNow]
+    []
   );
 
   const updateFolder = useCallback(
     async (id: string, patch: Partial<Pick<Folder, 'name' | 'color' | 'sortOrder'>>) => {
-      const now = Date.now();
       const next = foldersRef.current.map((f) => (f.id === id ? { ...f, ...patch } : f));
       foldersRef.current = next;
       writeLS(LS_KEYS.folders, next);
       setFolders(next);
-      queueLocalChange('folders', id, 'upsert', now);
-      if (isCloudMode && navigator.onLine) void syncNow();
     },
-    [isCloudMode, queueLocalChange, syncNow]
+    []
   );
 
   const deleteFolder = useCallback(
     async (id: string) => {
-      const now = Date.now();
-      const affected = trackersRef.current.filter((t) => t.folderId === id);
       const removedFolder = foldersRef.current.find((f) => f.id === id);
-
       const nextTrackers = trackersRef.current.map((t) =>
         t.folderId === id ? { ...t, folderId: null } : t
       );
@@ -940,18 +480,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setTrackers(nextTrackers);
       setFolders(nextFolders);
 
-      for (const t of affected) {
-        queueLocalChange('trackers', t.id, 'upsert', now);
-      }
-      queueLocalChange('folders', id, 'delete', now);
-
-      if (isCloudMode && navigator.onLine) void syncNow();
-
       if (removedFolder) {
         showToast(`Folder "${removedFolder.name}" removed. Trackers kept at top level.`);
       }
     },
-    [isCloudMode, queueLocalChange, showToast, syncNow]
+    [showToast]
   );
 
   const addTracker = useCallback(
@@ -976,11 +509,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       trackersRef.current = next;
       writeLS(LS_KEYS.trackers, next);
       setTrackers(next);
-      queueLocalChange('trackers', tracker.id, 'upsert', now);
-      if (isCloudMode && navigator.onLine) void syncNow();
       return tracker;
     },
-    [isCloudMode, queueLocalChange, syncNow]
+    []
   );
 
   const updateTracker = useCallback(
@@ -988,23 +519,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       id: string,
       patch: Partial<Pick<Tracker, 'name' | 'folderId' | 'type' | 'color' | 'sortOrder'>>
     ) => {
-      const now = Date.now();
       const next = trackersRef.current.map((t) => (t.id === id ? { ...t, ...patch } : t));
       trackersRef.current = next;
       writeLS(LS_KEYS.trackers, next);
       setTrackers(next);
-      queueLocalChange('trackers', id, 'upsert', now);
-      if (isCloudMode && navigator.onLine) void syncNow();
     },
-    [isCloudMode, queueLocalChange, syncNow]
+    []
   );
 
   const deleteTracker = useCallback(
     async (id: string) => {
-      const now = Date.now();
-      const affectedEntries = entriesRef.current.filter((e) => e.trackerId === id);
       const removed = trackersRef.current.find((t) => t.id === id);
-
       const nextEntries = entriesRef.current.filter((e) => e.trackerId !== id);
       const nextTrackers = trackersRef.current.filter((t) => t.id !== id);
       entriesRef.current = nextEntries;
@@ -1014,17 +539,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setEntries(nextEntries);
       setTrackers(nextTrackers);
 
-      for (const e of affectedEntries) {
-        queueLocalChange('entries', e.id, 'delete', now);
-      }
-      queueLocalChange('trackers', id, 'delete', now);
-
-      if (isCloudMode && navigator.onLine) void syncNow();
       if (removed) {
         showToast(`Deleted "${removed.name}"`);
       }
     },
-    [isCloudMode, queueLocalChange, showToast, syncNow]
+    [showToast]
   );
 
   const addEntry = useCallback(
@@ -1051,11 +570,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       entriesRef.current = next;
       writeLS(LS_KEYS.entries, next);
       setEntries(next);
-      queueLocalChange('entries', entry.id, 'upsert', now);
-      if (isCloudMode && navigator.onLine) void syncNow();
       return entry;
     },
-    [isCloudMode, queueLocalChange, syncNow]
+    []
   );
 
   const updateEntry = useCallback(
@@ -1078,24 +595,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       entriesRef.current = next;
       writeLS(LS_KEYS.entries, next);
       setEntries(next);
-      queueLocalChange('entries', id, 'upsert', now);
-      if (isCloudMode && navigator.onLine) void syncNow();
     },
-    [isCloudMode, queueLocalChange, syncNow]
+    []
   );
 
   const deleteEntry = useCallback(
     async (id: string) => {
       const target = entriesRef.current.find((e) => e.id === id);
       if (!target) return;
-      const now = Date.now();
 
       const next = entriesRef.current.filter((e) => e.id !== id);
       entriesRef.current = next;
       writeLS(LS_KEYS.entries, next);
       setEntries(next);
-      queueLocalChange('entries', id, 'delete', now);
-      if (isCloudMode && navigator.onLine) void syncNow();
 
       showToast('Entry deleted', {
         undoLabel: 'Undo',
@@ -1108,12 +620,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           entriesRef.current = restoredList;
           writeLS(LS_KEYS.entries, restoredList);
           setEntries(restoredList);
-          queueLocalChange('entries', restored.id, 'upsert', restoreTs);
-          if (isCloudMode && navigator.onLine) void syncNow();
         },
       });
     },
-    [isCloudMode, queueLocalChange, showToast, syncNow]
+    [showToast]
   );
 
   const duplicateEntry = useCallback(
@@ -1144,25 +654,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [showToast, updateEntry]
   );
 
-  const updateSettings = useCallback(
-    async (patch: Partial<UserSettings>) => {
-      const now = Date.now();
-      const next: UserSettings = {
-        ...settingsRef.current,
-        ...patch,
-        dashboardWidgets: {
-          ...settingsRef.current.dashboardWidgets,
-          ...(patch.dashboardWidgets ?? {}),
-        },
-      };
-      settingsRef.current = next;
-      writeLS(LS_KEYS.settings, next);
-      setSettings(next);
-      queueLocalChange('settings', 'preferences', 'upsert', now);
-      if (isCloudMode && navigator.onLine) void syncNow();
-    },
-    [isCloudMode, queueLocalChange, syncNow]
-  );
+  const updateSettings = useCallback(async (patch: Partial<UserSettings>) => {
+    const next: UserSettings = {
+      ...settingsRef.current,
+      ...patch,
+      dashboardWidgets: {
+        ...settingsRef.current.dashboardWidgets,
+        ...(patch.dashboardWidgets ?? {}),
+      },
+    };
+    settingsRef.current = next;
+    writeLS(LS_KEYS.settings, next);
+    setSettings(next);
+  }, []);
 
   const updateWidgets = useCallback(
     async (patch: Partial<UserSettings['dashboardWidgets']>) => {
@@ -1191,25 +695,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     writeLS(LS_KEYS.entries, seed.entries);
     writeLS(LS_KEYS.settings, DEFAULT_SETTINGS);
     localStorage.setItem(LS_KEYS.initialized, 'true');
-    const cleanMeta: SyncMeta = { pendingOps: [], localTimestamps: {}, lastSyncedAt: null };
-    saveSyncMeta(cleanMeta);
-    syncMetaRef.current = cleanMeta;
-    setSyncMeta(cleanMeta);
-    showToast('Sample data restored');
+    showToast('Default data restored');
   }, [showToast]);
 
   const value = useMemo<AppContextValue>(
     () => ({
-      user,
-      authLoading,
-      authError,
+      user: null,
+      authLoading: false,
+      authError: null,
       clearAuthError,
-      isCloudMode,
-      isFirebaseConfigured,
-      isOnline,
-      syncStatus,
-      pendingCount,
-      lastSyncedAt: syncMeta.lastSyncedAt,
+      isCloudMode: false,
+      isFirebaseConfigured: false,
+      isOnline: false,
+      syncStatus: 'saved_local',
+      pendingCount: 0,
+      lastSyncedAt: null,
       folders,
       trackers,
       entries,
@@ -1240,15 +740,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       resetDemoData,
     }),
     [
-      user,
-      authLoading,
-      authError,
       clearAuthError,
-      isCloudMode,
-      isOnline,
-      syncStatus,
-      pendingCount,
-      syncMeta.lastSyncedAt,
       folders,
       trackers,
       entries,

@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.expensetracker.tablet',
+  appId: 'com.expensetracker.offline',
   appName: 'Expense Tracker',
   webDir: 'dist',
   android: {
@@ -13,10 +13,6 @@ const config: CapacitorConfig = {
       overlaysWebView: false,
       backgroundColor: '#F5F5F7',
       style: 'LIGHT',
-    },
-    FirebaseAuthentication: {
-      skipNativeAuth: false,
-      providers: ['google.com'],
     },
   },
 };

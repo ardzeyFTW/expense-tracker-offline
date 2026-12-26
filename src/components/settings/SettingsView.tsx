@@ -1,8 +1,7 @@
-import { Fragment, useRef, useState } from 'react';
-import { Check, Download, LogIn, LogOut, RefreshCw, Upload } from 'lucide-react';
+import { Fragment, useRef } from 'react';
+import { Check, Download, Upload } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { formatCurrency, formatDisplayDate } from '../../lib/format';
-import { formatLastSynced } from '../../lib/offlineSync';
 import {
   CURRENCY_OPTIONS,
   DATE_FORMAT_OPTIONS,
@@ -14,7 +13,6 @@ import {
   type RunningTotalMode,
   type ThemeMode,
 } from '../../types';
-import { ConfirmModal } from '../modals/ConfirmModal';
 import { SelectDropdown } from '../ui/SelectDropdown';
 
 const PREVIEW_DAYS = [
@@ -417,49 +415,17 @@ function HomepageLayoutPreview({
   );
 }
 
-interface SettingsViewProps {
-  onOpenAuth?: () => void;
-  onCheckForUpdates?: () => Promise<void>;
-  appVersionLabel?: string;
-}
-
-export function SettingsView({
-  onOpenAuth,
-  onCheckForUpdates,
-  appVersionLabel = 'v1.0',
-}: SettingsViewProps) {
+export function SettingsView() {
   const {
     settings,
-    user,
-    authError,
-    isCloudMode,
-    isFirebaseConfigured,
-    isOnline,
-    syncStatus,
-    pendingCount,
-    lastSyncedAt,
-    syncNow,
     updateSettings,
     updateWidgets,
-    signOut,
     exportBackupJson,
     importBackupJson,
     showToast,
   } = useApp();
 
-  const [confirmSignOut, setConfirmSignOut] = useState(false);
-  const [checkingUpdates, setCheckingUpdates] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  const handleCheckUpdates = async () => {
-    if (!onCheckForUpdates || checkingUpdates) return;
-    setCheckingUpdates(true);
-    try {
-      await onCheckForUpdates();
-    } finally {
-      setCheckingUpdates(false);
-    }
-  };
 
   const handleExport = () => {
     const json = exportBackupJson();
@@ -511,24 +477,8 @@ export function SettingsView({
     { key: 'recentEntries', label: 'Recent Entries', desc: 'See your latest entries and which tracker they came from' },
   ];
 
-  const backupSummary = (() => {
-    if (isCloudMode) {
-      if (syncStatus === 'syncing') return 'Syncing your changes now…';
-      if (!isOnline || syncStatus === 'offline_queued') {
-        return pendingCount > 0
-          ? `Offline — ${pendingCount} change${pendingCount === 1 ? '' : 's'} saved on this tablet and ready to sync when online.`
-          : 'Offline — all changes are safely saved on this tablet.';
-      }
-      if (syncStatus === 'sync_error') {
-        return 'Could not reach cloud backup. Your changes stay safe here and will retry automatically.';
-      }
-      return `Backed up to ${user?.email ?? 'your Google account'} · Last synced: ${formatLastSynced(lastSyncedAt)}`;
-    }
-    if (isFirebaseConfigured) {
-      return 'Everything works offline on this tablet. Sign in with Google to back up online.';
-    }
-    return 'All your expenses are saved safely on this tablet and work completely offline.';
-  })();
+  const backupSummary =
+    'All your expenses are saved privately on this device and work completely offline.';
 
   return (
     <div className="hig-animate-fade mx-auto max-w-4xl space-y-6 pb-8">
@@ -870,68 +820,20 @@ export function SettingsView({
         </div>
       </section>
 
-      {/* Backup & Offline Data */}
+      {/* Local Storage & Backup */}
       <section className="surface-card p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-              Offline Storage &amp; Cloud Backup
-            </h2>
-            <p className="mt-1 flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
-              <span
-                className="h-2 w-2 shrink-0 rounded-full"
-                style={{
-                  backgroundColor:
-                    syncStatus === 'offline_queued' || syncStatus === 'sync_error'
-                      ? 'var(--warning)'
-                      : 'var(--success)',
-                }}
-              />
-              <span>{backupSummary}</span>
-            </p>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            {isCloudMode && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => void syncNow()}
-                  disabled={!isOnline || syncStatus === 'syncing'}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] border border-[var(--border-hairline)] px-4 py-2 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50 hig-transition"
-                >
-                  <RefreshCw
-                    className={`h-4 w-4 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`}
-                    strokeWidth={1.75}
-                  />
-                  Sync now
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmSignOut(true)}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] border border-[var(--border-hairline)] px-4 py-2 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] hig-transition"
-                >
-                  <LogOut className="h-4 w-4" strokeWidth={1.75} />
-                  Sign out
-                </button>
-              </>
-            )}
-            {!isCloudMode && isFirebaseConfigured && (
-              <button
-                type="button"
-                onClick={() => onOpenAuth?.()}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] bg-[var(--accent)] px-4 py-2 text-[13px] font-medium text-white hover:bg-[var(--accent-hover)] hig-transition"
-              >
-                <LogIn className="h-4 w-4" strokeWidth={1.75} />
-                Sign in
-              </button>
-            )}
-          </div>
+        <div className="min-w-0">
+          <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+            Local Storage &amp; Backup
+          </h2>
+          <p className="mt-1 flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
+            <span
+              className="h-2 w-2 shrink-0 rounded-full"
+              style={{ backgroundColor: 'var(--success)' }}
+            />
+            <span>{backupSummary}</span>
+          </p>
         </div>
-
-        {authError && (
-          <p className="text-[13px] text-[var(--danger)]">{authError}</p>
-        )}
 
         <div className="border-t border-[var(--border-hairline)] pt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -939,7 +841,7 @@ export function SettingsView({
               Backup &amp; Import
             </p>
             <p className="text-[12px] text-[var(--text-secondary)]">
-              Save a copy of your data or load a batch of digitized entries.
+              Export a JSON backup copy or import saved entries anytime.
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -968,59 +870,7 @@ export function SettingsView({
             </button>
           </div>
         </div>
-
-        {!isFirebaseConfigured && (
-          <details className="border-t border-[var(--border-hairline)] pt-3 text-[12px] text-[var(--text-tertiary)]">
-            <summary className="cursor-pointer select-none font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
-              Advanced setup
-            </summary>
-            <p className="mt-2 leading-relaxed">
-              This app runs completely offline by default. To enable optional cloud sync across devices, add your Firebase web config to <code className="rounded bg-[var(--bg-canvas)] px-1 py-0.5">.env</code> (see <code className="rounded bg-[var(--bg-canvas)] px-1 py-0.5">.env.example</code>) and rebuild.
-            </p>
-          </details>
-        )}
       </section>
-
-      {/* App Updates (OTA) */}
-      {onCheckForUpdates && (
-        <section className="surface-card p-5 sm:p-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-                App Updates
-              </h2>
-              <p className="mt-1 text-[13px] text-[var(--text-secondary)] tabular-nums">
-                Current version: {appVersionLabel} · Updates download directly over Wi-Fi and clean up old installers automatically.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void handleCheckUpdates()}
-              disabled={checkingUpdates}
-              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-60 hig-transition"
-            >
-              <RefreshCw
-                className={`h-4 w-4 ${checkingUpdates ? 'animate-spin' : ''}`}
-                strokeWidth={1.75}
-              />
-              {checkingUpdates ? 'Checking…' : 'Check for Updates'}
-            </button>
-          </div>
-        </section>
-      )}
-
-      <ConfirmModal
-        isOpen={confirmSignOut}
-        title="Sign out of cloud backup?"
-        description="Your expenses stay saved on this tablet. Cloud sync will pause until you sign back in."
-        confirmLabel="Sign Out"
-        destructive
-        onCancel={() => setConfirmSignOut(false)}
-        onConfirm={() => {
-          setConfirmSignOut(false);
-          void signOut();
-        }}
-      />
     </div>
   );
 }
