@@ -11,18 +11,25 @@
       --bg-canvas: #F5F5F7;
       --bg-surface: #FFFFFF;
       --bg-elevated: #FFFFFF;
+      --bg-subtle: rgba(0, 0, 0, 0.025);
       --bg-nav: rgba(245, 245, 247, 0.78);
       --bg-segmented: rgba(0, 0, 0, 0.055);
       --bg-hover: rgba(0, 0, 0, 0.04);
+      --bg-gap: rgba(0, 0, 0, 0.032);
       --text-primary: #1D1D1F;
       --text-secondary: #6E6E73;
       --text-tertiary: #86868B;
       --border: rgba(0, 0, 0, 0.08);
       --border-strong: rgba(0, 0, 0, 0.14);
+      --chart-grid: rgba(0, 0, 0, 0.06);
       --accent: #0071E3;
       --accent-hover: #0077ED;
       --accent-soft: rgba(0, 113, 227, 0.10);
       --success: #34C759;
+      --danger: #FF3B30;
+      --heat-1: rgba(0, 113, 227, 0.13);
+      --heat-2: rgba(0, 113, 227, 0.28);
+      --heat-3: rgba(0, 113, 227, 0.56);
       --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.03), 0 12px 32px rgba(0, 0, 0, 0.05);
       --shadow-pill: 0 1px 3px rgba(0, 0, 0, 0.10);
       color-scheme: light;
@@ -32,18 +39,25 @@
       --bg-canvas: #000000;
       --bg-surface: #1C1C1E;
       --bg-elevated: #2C2C2E;
+      --bg-subtle: rgba(255, 255, 255, 0.03);
       --bg-nav: rgba(14, 14, 16, 0.78);
       --bg-segmented: rgba(255, 255, 255, 0.10);
       --bg-hover: rgba(255, 255, 255, 0.06);
+      --bg-gap: rgba(255, 255, 255, 0.04);
       --text-primary: #F5F5F7;
       --text-secondary: #98989D;
       --text-tertiary: #6E6E73;
       --border: rgba(255, 255, 255, 0.10);
       --border-strong: rgba(255, 255, 255, 0.18);
+      --chart-grid: rgba(255, 255, 255, 0.08);
       --accent: #0A84FF;
       --accent-hover: #409CFF;
-      --accent-soft: rgba(10, 132, 255, 0.16);
+      --accent-soft: rgba(10, 132, 255, 0.18);
       --success: #30D158;
+      --danger: #FF453A;
+      --heat-1: rgba(10, 132, 255, 0.22);
+      --heat-2: rgba(10, 132, 255, 0.42);
+      --heat-3: rgba(10, 132, 255, 0.72);
       --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.5);
       --shadow-pill: 0 1px 3px rgba(0, 0, 0, 0.45);
       color-scheme: dark;
@@ -58,8 +72,10 @@
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
+      transition: background 180ms ease, color 180ms ease;
     }
     a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; }
     .tabular { font-variant-numeric: tabular-nums; }
     .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 
@@ -142,7 +158,7 @@
     .btn-secondary:hover { background: var(--bg-hover); }
 
     /* Hero */
-    .hero { padding: 72px 0 48px; text-align: center; }
+    .hero { padding: 68px 0 40px; text-align: center; }
     .hero-icon {
       width: 84px;
       height: 84px;
@@ -163,18 +179,15 @@
       font-size: clamp(16px, 2vw, 19px);
       color: var(--text-secondary);
       max-width: 620px;
-      margin: 0 auto 32px;
+      margin: 0 auto 30px;
       line-height: 1.55;
     }
     .hero-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
-    .hero-meta {
-      margin-top: 16px;
-      font-size: 12px;
-      color: var(--text-tertiary);
-    }
+    .hero-meta { margin-top: 16px; font-size: 12px; color: var(--text-tertiary); }
 
-    /* Interactive Preview Switcher */
-    .preview-section { padding: 24px 0 72px; }
+    /* Interactive Live Preview Switcher */
+    .preview-section { padding: 16px 0 64px; }
+    .tab-wrap { text-align: center; }
     .tab-bar {
       display: inline-flex;
       flex-wrap: wrap;
@@ -183,14 +196,12 @@
       padding: 4px;
       border-radius: 14px;
       background: var(--bg-segmented);
-      margin: 0 auto 24px;
+      margin: 0 auto 22px;
     }
-    .tab-wrap { text-align: center; }
     .tab-btn {
       border: none;
       background: transparent;
       color: var(--text-secondary);
-      font: inherit;
       font-size: 13px;
       font-weight: 500;
       padding: 8px 16px;
@@ -204,23 +215,20 @@
       color: var(--text-primary);
       box-shadow: var(--shadow-pill);
     }
-    .device-frame {
-      background: var(--bg-surface);
-      border: 1px solid var(--border);
+
+    .app-frame {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-strong);
       border-radius: 24px;
-      padding: 14px;
+      padding: 20px;
       box-shadow: var(--shadow-card);
       max-width: 980px;
       margin: 0 auto;
     }
-    .device-frame img {
-      display: block;
-      width: 100%;
-      height: auto;
-      border-radius: 14px;
-      border: 1px solid var(--border);
-      background: #F5F5F7;
-    }
+    .panel { display: none; animation: panelIn 180ms ease; }
+    .panel.active { display: block; }
+    @keyframes panelIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
     .preview-caption {
       margin-top: 14px;
       text-align: center;
@@ -228,8 +236,402 @@
       color: var(--text-secondary);
     }
 
+    /* Inner App Cards */
+    .ui-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .ui-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .ui-title { font-size: 15px; font-weight: 600; letter-spacing: -0.015em; }
+    .ui-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+    .ui-pill-select {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    /* Analytics Live Component */
+    .analytics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .bar-chart-wrap {
+      display: grid;
+      grid-template-columns: 44px 1fr;
+      gap: 8px;
+      height: 196px;
+      align-items: stretch;
+    }
+    .y-axis {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-tertiary);
+      text-align: right;
+      padding-bottom: 24px;
+    }
+    .bars-area {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 10px;
+      align-items: end;
+      padding-bottom: 24px;
+    }
+    .grid-lines {
+      position: absolute;
+      inset: 0 0 24px 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .grid-lines span {
+      border-top: 1px dashed var(--chart-grid);
+      width: 100%;
+    }
+    .bar-col {
+      position: relative;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      z-index: 1;
+    }
+    .bar-rect {
+      width: min(36px, 78%);
+      background: var(--accent);
+      border-radius: 7px 7px 2px 2px;
+      transition: transform 150ms ease, opacity 150ms ease;
+    }
+    .bar-col:hover .bar-rect { opacity: 0.88; transform: translateY(-2px); }
+    .bar-label {
+      position: absolute;
+      bottom: -22px;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .donut-wrap {
+      display: grid;
+      grid-template-columns: 146px 1fr;
+      gap: 18px;
+      align-items: center;
+      min-height: 196px;
+    }
+    .donut-legend { display: grid; gap: 12px; font-size: 13px; }
+    .legend-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .legend-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .legend-dot { width: 9px; height: 9px; border-radius: 9999px; flex-shrink: 0; }
+    .legend-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .legend-vals { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .legend-pct { font-size: 12px; color: var(--text-tertiary); }
+    .legend-amt { font-weight: 500; }
+
+    .trend-card { grid-column: 1 / -1; }
+    .trend-svg { width: 100%; height: 150px; display: block; }
+
+    /* Interactive Heatmap Calendar Component */
+    .cal-layout {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 16px;
+    }
+    .cal-weekdays, .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+    .cal-weekdays span {
+      text-align: center;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: var(--text-tertiary);
+      padding-bottom: 6px;
+    }
+    .cal-day {
+      aspect-ratio: 1.18 / 1;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      padding: 6px 7px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-start;
+      cursor: pointer;
+      transition: border-color 140ms ease, transform 120ms ease;
+    }
+    .cal-day:hover { border-color: var(--border-strong); }
+    .cal-day.muted { opacity: 0.36; cursor: default; }
+    .cal-day.h1 { background: var(--heat-1); border-color: transparent; }
+    .cal-day.h2 { background: var(--heat-2); border-color: transparent; }
+    .cal-day.h3 { background: var(--heat-3); border-color: transparent; }
+    .cal-day.selected { border: 1.5px solid var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .cal-num { font-size: 12px; font-weight: 500; }
+    .cal-day.today .cal-num {
+      width: 22px; height: 22px; border-radius: 9999px;
+      background: var(--accent); color: #fff;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 600;
+    }
+    .cal-day.h3 .cal-amt { color: #fff; opacity: 0.94; }
+    .cal-day.h3 .cal-num { color: #fff; }
+    .cal-amt { font-size: 10px; font-weight: 500; color: var(--text-secondary); }
+    .day-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .day-entry {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .day-entry + .day-entry { margin-top: 8px; }
+    .day-entry-meta { font-size: 11px; color: var(--text-secondary); margin-top: 1px; }
+
+    /* Ledger Table Component */
+    .table-scroll { overflow-x: auto; }
+    table.ledger {
+      width: 100%;
+      min-width: 560px;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    table.ledger th {
+      text-align: left;
+      padding: 11px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    table.ledger th.num, table.ledger td.num { text-align: right; }
+    table.ledger td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    table.ledger tr.row-data:hover td { background: var(--bg-hover); }
+    table.ledger tr.gap-row td {
+      padding: 0;
+      height: 12px;
+      background: var(--bg-gap);
+      border-bottom: 1px solid var(--border);
+    }
+    table.ledger tr.last-in-group td { border-bottom: 1px solid var(--border); }
+    .sort-arrow { color: var(--accent); margin-left: 3px; }
+    .muted-cell { color: var(--text-secondary); }
+    .bold-cell { font-weight: 600; }
+
+    /* Interactive Calculator Popup Component */
+    .calc-modal {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    .calc-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .calc-body {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .calc-body.right-side .calc-pad-col { order: 2; border-right: none; border-left: 1px solid var(--border); }
+    .calc-body.right-side .calc-form-col { order: 1; }
+    .calc-pad-col {
+      padding: 18px;
+      background: var(--bg-subtle);
+      border-right: 1px solid var(--border);
+    }
+    .calc-display {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      text-align: right;
+      margin-bottom: 12px;
+    }
+    .calc-display-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--text-tertiary);
+      text-align: left;
+      margin-bottom: 4px;
+    }
+    .calc-expr {
+      font-size: 15px;
+      color: var(--text-secondary);
+      min-height: 22px;
+      word-break: break-all;
+    }
+    .calc-total {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-top: 2px;
+    }
+    .calc-keys {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+    }
+    .calc-key {
+      height: 40px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 90ms ease, background 120ms ease;
+    }
+    .calc-key:hover { background: var(--bg-hover); }
+    .calc-key:active { transform: scale(0.95); }
+    .calc-key.clear { color: var(--danger); }
+    .calc-key.op { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-size: 17px; }
+    .calc-key.eq { background: var(--accent); color: #fff; border-color: transparent; font-size: 17px; }
+    .calc-key.eq:hover { background: var(--accent-hover); }
+    .calc-key.span2 { grid-column: span 2; }
+
+    .calc-form-col {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 500; color: var(--text-secondary); margin-bottom: 5px; }
+    .field-box {
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+    }
+    .field-box.focused {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+      font-weight: 600;
+      font-size: 15px;
+    }
+    .field-notes {
+      height: 60px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      padding: 9px 12px;
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+    .calc-footer {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .btn-block { width: 100%; border-radius: 11px; min-height: 38px; font-size: 13px; }
+    .pos-toggle {
+      display: inline-flex;
+      padding: 3px;
+      gap: 2px;
+      border-radius: 9px;
+      background: var(--bg-segmented);
+    }
+    .pos-btn {
+      border: none;
+      background: transparent;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .pos-btn.active { background: var(--bg-elevated); color: var(--text-primary); box-shadow: var(--shadow-pill); }
+
+    /* Recent Entries Component */
+    .recent-month-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--text-tertiary);
+      margin-bottom: 8px;
+    }
+    .recent-group {
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      background: var(--bg-subtle);
+      overflow: hidden;
+    }
+    .recent-group + .recent-group { margin-top: 10px; }
+    .recent-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      font-size: 13px;
+    }
+    .recent-row + .recent-row { border-top: 1px solid var(--border); }
+    .recent-left { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+    .recent-left .legend-dot { margin-top: 5px; }
+    .recent-src { font-weight: 500; }
+    .recent-note { font-size: 12px; color: var(--text-secondary); margin-top: 1px; }
+    .recent-right { text-align: right; flex-shrink: 0; }
+    .recent-amt { font-weight: 600; }
+    .recent-date { font-size: 11px; color: var(--text-tertiary); margin-top: 1px; }
+
     /* Privacy Strip */
-    .privacy-strip { padding: 28px 0; }
+    .privacy-strip { padding: 24px 0; }
     .privacy-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -262,15 +664,16 @@
     }
     .card h3 { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 8px; }
     .card p { font-size: 14px; color: var(--text-secondary); line-height: 1.55; }
-    .dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 9999px;
-      display: inline-block;
-      margin-bottom: 14px;
+    .card code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      background: var(--bg-segmented);
+      padding: 1px 5px;
+      border-radius: 5px;
     }
+    .dot { width: 10px; height: 10px; border-radius: 9999px; display: inline-block; margin-bottom: 14px; }
 
-    /* Alternating Showcase */
+    /* Alternating Live Showcase */
     .showcase-row {
       display: grid;
       grid-template-columns: 1fr 1.25fr;
@@ -287,26 +690,15 @@
     .showcase-list { list-style: none; display: grid; gap: 8px; font-size: 14px; color: var(--text-secondary); }
     .showcase-list li::before { content: "•"; color: var(--accent); font-weight: 700; margin-right: 10px; }
     .showcase-media {
-      background: var(--bg-surface);
-      border: 1px solid var(--border);
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-strong);
       border-radius: 20px;
-      padding: 10px;
+      padding: 16px;
       box-shadow: var(--shadow-card);
-    }
-    .showcase-media img {
-      display: block;
-      width: 100%;
-      height: auto;
-      border-radius: 12px;
-      border: 1px solid var(--border);
     }
 
     /* Install & Local Run */
-    .install-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 16px;
-    }
+    .install-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
     .steps { counter-reset: step; list-style: none; display: grid; gap: 12px; margin-top: 16px; }
     .steps li {
       counter-increment: step;
@@ -342,30 +734,25 @@
       color: var(--text-primary);
     }
 
-    /* Footer */
     footer {
       border-top: 1px solid var(--border);
       padding: 36px 0;
       font-size: 13px;
       color: var(--text-tertiary);
     }
-    .footer-inner {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
+    .footer-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
     footer a:hover { color: var(--text-primary); }
 
     @media (max-width: 900px) {
       .nav-links { display: none; }
+      .analytics-grid, .cal-layout, .calc-body, .feature-grid, .install-grid { grid-template-columns: 1fr; }
+      .calc-pad-col { border-right: none; border-bottom: 1px solid var(--border); }
+      .calc-body.right-side .calc-pad-col { order: 1; border-left: none; border-bottom: 1px solid var(--border); }
+      .calc-body.right-side .calc-form-col { order: 2; }
       .privacy-grid { grid-template-columns: repeat(2, 1fr); }
-      .feature-grid { grid-template-columns: 1fr; }
       .showcase-row, .showcase-row.reverse { grid-template-columns: 1fr; gap: 24px; }
       .showcase-row.reverse .showcase-text { order: 1; }
       .showcase-row.reverse .showcase-media { order: 2; }
-      .install-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -378,13 +765,13 @@
       </a>
       <nav class="nav-links" aria-label="Page sections">
         <a href="#features">Features</a>
-        <a href="#screenshots">Overview</a>
+        <a href="#screenshots">Live Preview</a>
         <a href="#privacy">Privacy</a>
         <a href="#install">Install</a>
       </nav>
       <div class="nav-actions">
-        <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle dark mode" title="Toggle theme">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle dark mode" title="Toggle Light / Dark mode">
+          <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
           </svg>
         </button>
@@ -420,21 +807,348 @@
       </div>
     </section>
 
+    <!-- LIVE THEME-AWARE INTERACTIVE PREVIEWS -->
     <section class="preview-section" id="screenshots">
       <div class="container">
         <div class="tab-wrap">
-          <div class="tab-bar" role="tablist" aria-label="App previews">
-            <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-img="images/analytics.png" data-caption="Continuously scrollable Monthly Spending bars, Breakdown by Tracker donut, and optional Spending Trend.">Analytics</button>
-            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-img="images/calendar.png" data-caption="Spending Heatmap calendar highlights heavier days at a glance with smooth vertical month transitions.">Heatmap Calendar</button>
-            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-img="images/table.png" data-caption="Clean ledger table with running totals, sortable columns, and subtle month &amp; year spacing.">Ledger Table</button>
-            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-img="images/calculator.png" data-caption="Dedicated Add Entry popup with a standard arithmetic keypad and auto-focused Final Amount.">Calculator</button>
-            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-img="images/recent.png" data-caption="Latest entries across all trackers, grouped with clear date and month gaps.">Recent Entries</button>
+          <div class="tab-bar" role="tablist" aria-label="Interactive UI previews">
+            <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-panel="panel-analytics" data-caption="Live UI preview — toggle Dark Mode above to see every chart adapt automatically.">Analytics</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-panel="panel-calendar" data-caption="Try clicking any highlighted day (3, 5, 10, 15, 19, or 26) to inspect its entries.">Heatmap Calendar</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-panel="panel-table" data-caption="Clean ledger table with running totals, sortable columns, and crisp month gaps.">Ledger Table</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-panel="panel-calculator" data-caption="Interactive calculator — tap numbers and operators right here, or flip it Left / Right.">Calculator</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-panel="panel-recent" data-caption="Latest entries across all trackers, grouped cleanly by date and month.">Recent Entries</button>
           </div>
         </div>
-        <div class="device-frame">
-          <img id="previewImg" src="images/analytics.png" alt="Expense Tracker Analytics preview" />
+
+        <div class="app-frame">
+          <!-- ANALYTICS -->
+          <div id="panel-analytics" class="panel active">
+            <div class="analytics-grid">
+              <div class="ui-card">
+                <div class="ui-card-head">
+                  <div class="ui-title">Monthly Spending</div>
+                </div>
+                <div class="bar-chart-wrap tabular">
+                  <div class="y-axis">
+                    <span>₱60k</span>
+                    <span>₱45k</span>
+                    <span>₱30k</span>
+                    <span>₱15k</span>
+                    <span>₱0</span>
+                  </div>
+                  <div class="bars-area">
+                    <div class="grid-lines"><span></span><span></span><span></span><span></span><span></span></div>
+                    <div class="bar-col"><div class="bar-rect" style="height:0%"></div><span class="bar-label">Jul</span></div>
+                    <div class="bar-col"><div class="bar-rect" style="height:0%"></div><span class="bar-label">Aug</span></div>
+                    <div class="bar-col"><div class="bar-rect" style="height:0%"></div><span class="bar-label">Sep</span></div>
+                    <div class="bar-col"><div class="bar-rect" style="height:77%"></div><span class="bar-label">Oct</span></div>
+                    <div class="bar-col"><div class="bar-rect" style="height:84%"></div><span class="bar-label">Nov</span></div>
+                    <div class="bar-col"><div class="bar-rect" style="height:50%"></div><span class="bar-label">Dec</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ui-card">
+                <div class="ui-card-head">
+                  <div>
+                    <div class="ui-title">Breakdown by Tracker</div>
+                    <div class="ui-sub">All recorded months</div>
+                  </div>
+                  <span class="ui-pill-select">All Time ▾</span>
+                </div>
+                <div class="donut-wrap">
+                  <svg viewBox="0 0 120 120" width="146" height="146" aria-label="Tracker breakdown donut">
+                    <circle cx="60" cy="60" r="42" fill="none" stroke="#FF9F0A" stroke-width="18" stroke-dasharray="100 164" stroke-dashoffset="0" transform="rotate(-90 60 60)" />
+                    <circle cx="60" cy="60" r="42" fill="none" stroke="#34C759" stroke-width="18" stroke-dasharray="88 176" stroke-dashoffset="-102" transform="rotate(-90 60 60)" />
+                    <circle cx="60" cy="60" r="42" fill="none" stroke="#5856D6" stroke-width="18" stroke-dasharray="38 226" stroke-dashoffset="-192" transform="rotate(-90 60 60)" />
+                    <circle cx="60" cy="60" r="42" fill="none" stroke="var(--accent)" stroke-width="18" stroke-dasharray="34 230" stroke-dashoffset="-232" transform="rotate(-90 60 60)" />
+                  </svg>
+                  <div class="donut-legend tabular">
+                    <div class="legend-row">
+                      <div class="legend-left"><span class="legend-dot" style="background:#FF9F0A"></span><span class="legend-name">Salary — Ana</span></div>
+                      <div class="legend-vals"><span class="legend-pct">38%</span><span class="legend-amt">₱47,500.00</span></div>
+                    </div>
+                    <div class="legend-row">
+                      <div class="legend-left"><span class="legend-dot" style="background:#34C759"></span><span class="legend-name">Salary — Marco</span></div>
+                      <div class="legend-vals"><span class="legend-pct">34%</span><span class="legend-amt">₱42,500.00</span></div>
+                    </div>
+                    <div class="legend-row">
+                      <div class="legend-left"><span class="legend-dot" style="background:#5856D6"></span><span class="legend-name">Utilities &amp; Bills</span></div>
+                      <div class="legend-vals"><span class="legend-pct">15%</span><span class="legend-amt">₱18,437.00</span></div>
+                    </div>
+                    <div class="legend-row">
+                      <div class="legend-left"><span class="legend-dot" style="background:var(--accent)"></span><span class="legend-name">General Expenses</span></div>
+                      <div class="legend-vals"><span class="legend-pct">14%</span><span class="legend-amt">₱17,330.00</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ui-card trend-card">
+                <div class="ui-card-head">
+                  <div>
+                    <div class="ui-title">Spending Trend</div>
+                    <div class="ui-sub tabular">Jul 2026 – Dec 2026</div>
+                  </div>
+                  <div class="pos-toggle">
+                    <span class="pos-btn active">6M</span>
+                    <span class="pos-btn">Daily</span>
+                  </div>
+                </div>
+                <svg class="trend-svg" viewBox="0 0 800 150" preserveAspectRatio="none" aria-label="Spending trend chart">
+                  <defs>
+                    <linearGradient id="liveTrendGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" style="stop-color:var(--accent);stop-opacity:0.26" />
+                      <stop offset="100%" style="stop-color:var(--accent);stop-opacity:0.01" />
+                    </linearGradient>
+                  </defs>
+                  <line x1="0" y1="20" x2="800" y2="20" style="stroke:var(--chart-grid)" stroke-dasharray="4 4" />
+                  <line x1="0" y1="60" x2="800" y2="60" style="stroke:var(--chart-grid)" stroke-dasharray="4 4" />
+                  <line x1="0" y1="100" x2="800" y2="100" style="stroke:var(--chart-grid)" stroke-dasharray="4 4" />
+                  <line x1="0" y1="138" x2="800" y2="138" style="stroke:var(--chart-grid)" />
+                  <path d="M20 138 L170 138 L320 138 C390 138, 420 55, 480 50 C540 46, 585 30, 635 32 C690 34, 735 72, 780 80 L780 138 Z" fill="url(#liveTrendGrad)" />
+                  <path d="M20 138 L170 138 L320 138 C390 138, 420 55, 480 50 C540 46, 585 30, 635 32 C690 34, 735 72, 780 80" fill="none" style="stroke:var(--accent)" stroke-width="2.5" stroke-linecap="round" />
+                  <circle cx="20" cy="138" r="3.5" style="fill:var(--accent)" />
+                  <circle cx="170" cy="138" r="3.5" style="fill:var(--accent)" />
+                  <circle cx="320" cy="138" r="3.5" style="fill:var(--accent)" />
+                  <circle cx="480" cy="50" r="4" style="fill:var(--accent)" />
+                  <circle cx="635" cy="32" r="4" style="fill:var(--accent)" />
+                  <circle cx="780" cy="80" r="4" style="fill:var(--accent)" />
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- HEATMAP CALENDAR -->
+          <div id="panel-calendar" class="panel">
+            <div class="cal-layout">
+              <div class="ui-card">
+                <div class="ui-card-head">
+                  <div class="ui-title">December 2026</div>
+                  <span class="ui-sub">Spending Heatmap</span>
+                </div>
+                <div class="cal-weekdays">
+                  <span>SUN</span><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span>
+                </div>
+                <div class="cal-grid tabular" id="interactiveCalendar"></div>
+              </div>
+              <div class="ui-card day-panel">
+                <div>
+                  <div class="ui-title" id="dayPanelTitle">Dec 15, 2026</div>
+                  <div class="ui-sub tabular" id="dayPanelTotal" style="margin-bottom:14px;">Total: ₱18,000.00</div>
+                  <div id="dayPanelEntries"></div>
+                </div>
+                <button type="button" class="btn btn-primary btn-block" onclick="switchTab('panel-calculator')">+ Add Entry</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- LEDGER TABLE -->
+          <div id="panel-table" class="panel">
+            <div class="ui-card" style="padding:0;overflow:hidden;">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);background:var(--bg-nav);backdrop-filter:blur(10px);">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <span class="legend-dot" style="background:var(--accent)"></span>
+                  <span style="font-size:18px;font-weight:700;letter-spacing:-0.02em;">General Expenses</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span class="ui-pill-select">2026 ▾</span>
+                  <span class="btn btn-primary btn-sm">+ Add Entry</span>
+                </div>
+              </div>
+              <div class="table-scroll">
+                <table class="ledger tabular">
+                  <thead>
+                    <tr>
+                      <th>Date <span class="sort-arrow">↓</span></th>
+                      <th class="num">Amount</th>
+                      <th class="num">Total Sum</th>
+                      <th>Month</th>
+                      <th>Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr class="row-data">
+                      <td class="bold-cell">Dec 26, 2026</td>
+                      <td class="num bold-cell">₱1,750.00</td>
+                      <td class="num muted-cell">₱17,330.00</td>
+                      <td class="muted-cell">Dec 2026</td>
+                      <td class="muted-cell">Groceries &amp; household items</td>
+                    </tr>
+                    <tr class="row-data">
+                      <td class="bold-cell">Dec 10, 2026</td>
+                      <td class="num bold-cell">₱2,890.00</td>
+                      <td class="num muted-cell">₱15,580.00</td>
+                      <td class="muted-cell">Dec 2026</td>
+                      <td class="muted-cell">Printer ink &amp; stationery</td>
+                    </tr>
+                    <tr class="row-data">
+                      <td class="bold-cell">Dec 3, 2026</td>
+                      <td class="num bold-cell">₱1,250.00</td>
+                      <td class="num muted-cell">₱12,690.00</td>
+                      <td class="muted-cell">Dec 2026</td>
+                      <td class="muted-cell">Morning coffee &amp; snacks</td>
+                    </tr>
+                    <tr class="gap-row"><td colspan="5"></td></tr>
+                    <tr class="row-data">
+                      <td class="bold-cell">Nov 24, 2026</td>
+                      <td class="num bold-cell">₱2,680.00</td>
+                      <td class="num muted-cell">₱11,440.00</td>
+                      <td class="muted-cell">Nov 2026</td>
+                      <td class="muted-cell">Team dinner</td>
+                    </tr>
+                    <tr class="row-data">
+                      <td class="bold-cell">Nov 11, 2026</td>
+                      <td class="num bold-cell">₱3,150.00</td>
+                      <td class="num muted-cell">₱8,760.00</td>
+                      <td class="muted-cell">Nov 2026</td>
+                      <td class="muted-cell">Hardware repair &amp; cables</td>
+                    </tr>
+                    <tr class="gap-row"><td colspan="5"></td></tr>
+                    <tr class="row-data">
+                      <td class="bold-cell">Oct 19, 2026</td>
+                      <td class="num bold-cell">₱2,340.00</td>
+                      <td class="num muted-cell">₱4,190.00</td>
+                      <td class="muted-cell">Oct 2026</td>
+                      <td class="muted-cell">Groceries &amp; pantry restock</td>
+                    </tr>
+                    <tr class="row-data">
+                      <td class="bold-cell">Oct 3, 2026</td>
+                      <td class="num bold-cell">₱1,850.00</td>
+                      <td class="num muted-cell">₱1,850.00</td>
+                      <td class="muted-cell">Oct 2026</td>
+                      <td class="muted-cell">Office supplies &amp; paper</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- INTERACTIVE CALCULATOR -->
+          <div id="panel-calculator" class="panel">
+            <div class="calc-modal">
+              <div class="calc-modal-head">
+                <span>Add Entry</span>
+                <div class="pos-toggle" aria-label="Calculator side">
+                  <button type="button" class="pos-btn active" id="posLeftBtn">Left</button>
+                  <button type="button" class="pos-btn" id="posRightBtn">Right</button>
+                </div>
+              </div>
+              <div class="calc-body" id="liveCalcBody">
+                <div class="calc-pad-col">
+                  <div class="calc-display">
+                    <div class="calc-display-label">CALCULATOR</div>
+                    <div class="calc-expr tabular" id="calcExpr">400×2+120</div>
+                    <div class="calc-total tabular" id="calcTotal">₱920.00</div>
+                  </div>
+                  <div class="calc-keys tabular" id="calcKeys">
+                    <button type="button" class="calc-key clear" data-k="C">C</button>
+                    <button type="button" class="calc-key" data-k="00">00</button>
+                    <button type="button" class="calc-key" data-k="BS" aria-label="Backspace">⌫</button>
+                    <button type="button" class="calc-key op" data-k="/">÷</button>
+                    <button type="button" class="calc-key" data-k="7">7</button>
+                    <button type="button" class="calc-key" data-k="8">8</button>
+                    <button type="button" class="calc-key" data-k="9">9</button>
+                    <button type="button" class="calc-key op" data-k="*">×</button>
+                    <button type="button" class="calc-key" data-k="4">4</button>
+                    <button type="button" class="calc-key" data-k="5">5</button>
+                    <button type="button" class="calc-key" data-k="6">6</button>
+                    <button type="button" class="calc-key op" data-k="-">−</button>
+                    <button type="button" class="calc-key" data-k="1">1</button>
+                    <button type="button" class="calc-key" data-k="2">2</button>
+                    <button type="button" class="calc-key" data-k="3">3</button>
+                    <button type="button" class="calc-key op" data-k="+">+</button>
+                    <button type="button" class="calc-key span2" data-k="0">0</button>
+                    <button type="button" class="calc-key" data-k=".">.</button>
+                    <button type="button" class="calc-key eq" data-k="=">=</button>
+                  </div>
+                </div>
+                <div class="calc-form-col">
+                  <div>
+                    <div class="field">
+                      <label>Final Amount</label>
+                      <div class="field-box focused tabular"><span style="color:var(--text-tertiary)">₱</span><span id="finalAmtDisplay">920.00</span></div>
+                    </div>
+                    <div class="field">
+                      <label>Tracker</label>
+                      <div class="field-box"><span>General Expenses</span><span style="color:var(--text-tertiary)">▾</span></div>
+                    </div>
+                    <div class="field">
+                      <label>Date</label>
+                      <div class="field-box tabular"><span>Dec 26, 2026</span><span style="color:var(--text-tertiary)">📅</span></div>
+                    </div>
+                    <div class="field" style="margin-bottom:0;">
+                      <label>Notes (optional)</label>
+                      <div class="field-notes">Add description, recipient, or reference…</div>
+                    </div>
+                  </div>
+                  <div class="calc-footer">
+                    <span class="btn btn-secondary btn-block">Cancel</span>
+                    <span class="btn btn-primary btn-block">Add Entry</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RECENT ENTRIES -->
+          <div id="panel-recent" class="panel">
+            <div class="ui-card">
+              <div class="ui-card-head">
+                <div>
+                  <div class="ui-title">Recent Entries</div>
+                  <div class="ui-sub">Latest expenses across your trackers</div>
+                </div>
+              </div>
+              <div class="recent-month-label">DEC 2026</div>
+              <div class="recent-group">
+                <div class="recent-row">
+                  <div class="recent-left">
+                    <span class="legend-dot" style="background:var(--accent)"></span>
+                    <div><div class="recent-src">General Expenses</div><div class="recent-note">Groceries &amp; household items</div></div>
+                  </div>
+                  <div class="recent-right tabular"><div class="recent-amt">₱1,750.00</div><div class="recent-date">Dec 26, 2026</div></div>
+                </div>
+              </div>
+              <div class="recent-group">
+                <div class="recent-row">
+                  <div class="recent-left">
+                    <span class="legend-dot" style="background:#5856D6"></span>
+                    <div><div class="recent-src">Utilities &amp; Bills</div><div class="recent-note">Fiber internet subscription</div></div>
+                  </div>
+                  <div class="recent-right tabular"><div class="recent-amt">₱1,699.00</div><div class="recent-date">Dec 19, 2026</div></div>
+                </div>
+              </div>
+              <div class="recent-group">
+                <div class="recent-row">
+                  <div class="recent-left">
+                    <span class="legend-dot" style="background:#34C759"></span>
+                    <div><div class="recent-src">Payroll &amp; Staff · Salary — Marco</div><div class="recent-note">Mid-month payout</div></div>
+                  </div>
+                  <div class="recent-right tabular"><div class="recent-amt">₱8,500.00</div><div class="recent-date">Dec 15, 2026</div></div>
+                </div>
+                <div class="recent-row">
+                  <div class="recent-left">
+                    <span class="legend-dot" style="background:#FF9F0A"></span>
+                    <div><div class="recent-src">Payroll &amp; Staff · Salary — Ana</div><div class="recent-note">Mid-month payout</div></div>
+                  </div>
+                  <div class="recent-right tabular"><div class="recent-amt">₱9,500.00</div><div class="recent-date">Dec 15, 2026</div></div>
+                </div>
+              </div>
+              <div class="recent-group">
+                <div class="recent-row">
+                  <div class="recent-left">
+                    <span class="legend-dot" style="background:var(--accent)"></span>
+                    <div><div class="recent-src">General Expenses</div><div class="recent-note">Printer ink &amp; stationery</div></div>
+                  </div>
+                  <div class="recent-right tabular"><div class="recent-amt">₱2,890.00</div><div class="recent-date">Dec 10, 2026</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-        <p id="previewCaption" class="preview-caption">Continuously scrollable Monthly Spending bars, Breakdown by Tracker donut, and optional Spending Trend.</p>
+        <p id="previewCaption" class="preview-caption">Live UI preview — toggle Dark Mode above to see every chart adapt automatically.</p>
       </div>
     </section>
 
@@ -502,6 +1216,7 @@
       </div>
     </section>
 
+    <!-- THEME-AWARE WALKTHROUGH SNIPPETS -->
     <section class="block">
       <div class="container">
         <div class="showcase-row">
@@ -515,7 +1230,41 @@
             </ul>
           </div>
           <div class="showcase-media">
-            <img src="images/calculator.png" alt="Add Entry popup with built-in calculator keypad" />
+            <div class="ui-card" style="padding:14px;">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:12px;padding:10px;">
+                  <div style="height:34px;border-radius:8px;background:var(--bg-surface);border:1px solid var(--border);padding:0 10px;display:flex;align-items:center;justify-content:flex-end;font-weight:700;font-size:14px;margin-bottom:8px;" class="tabular">₱920.00</div>
+                  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;font-size:11px;font-weight:600;" class="tabular">
+                    <div class="calc-key clear" style="height:26px;font-size:11px;border-radius:7px;">C</div>
+                    <div class="calc-key" style="height:26px;font-size:11px;border-radius:7px;">00</div>
+                    <div class="calc-key" style="height:26px;font-size:11px;border-radius:7px;">⌫</div>
+                    <div class="calc-key op" style="height:26px;font-size:12px;border-radius:7px;">÷</div>
+                    <div class="calc-key" style="height:26px;font-size:11px;border-radius:7px;">7</div>
+                    <div class="calc-key" style="height:26px;font-size:11px;border-radius:7px;">8</div>
+                    <div class="calc-key" style="height:26px;font-size:11px;border-radius:7px;">9</div>
+                    <div class="calc-key op" style="height:26px;font-size:12px;border-radius:7px;">×</div>
+                    <div class="calc-key" style="height:26px;font-size:11px;border-radius:7px;">4</div>
+                    <div class="calc-key" style="height:26px;font-size:11px;border-radius:7px;">5</div>
+                    <div class="calc-key" style="height:26px;font-size:11px;border-radius:7px;">6</div>
+                    <div class="calc-key op" style="height:26px;font-size:12px;border-radius:7px;">−</div>
+                    <div class="calc-key span2" style="height:26px;font-size:11px;border-radius:7px;">0</div>
+                    <div class="calc-key" style="height:26px;font-size:11px;border-radius:7px;">.</div>
+                    <div class="calc-key eq" style="height:26px;font-size:12px;border-radius:7px;">=</div>
+                  </div>
+                </div>
+                <div style="display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:2px;">
+                  <div style="display:grid;gap:8px;">
+                    <div class="field-box focused tabular" style="height:32px;font-size:13px;"><span style="color:var(--text-tertiary)">₱</span><span>920.00</span></div>
+                    <div class="field-box" style="height:30px;font-size:12px;"><span>General Expenses</span><span style="color:var(--text-tertiary)">▾</span></div>
+                    <div class="field-box tabular" style="height:30px;font-size:12px;"><span>Dec 26, 2026</span></div>
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                    <span class="btn btn-secondary btn-block" style="min-height:30px;font-size:11px;">Cancel</span>
+                    <span class="btn btn-primary btn-block" style="min-height:30px;font-size:11px;">Add Entry</span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -530,7 +1279,35 @@
             </ul>
           </div>
           <div class="showcase-media">
-            <img src="images/calendar.png" alt="Spending Heatmap calendar view" />
+            <div class="ui-card" style="padding:16px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <span class="ui-title">December 2026</span>
+                <span class="ui-sub">Heatmap</span>
+              </div>
+              <div class="cal-grid tabular" style="gap:6px;">
+                <div class="cal-day muted"><span class="cal-num">29</span></div>
+                <div class="cal-day muted"><span class="cal-num">30</span></div>
+                <div class="cal-day"><span class="cal-num">1</span></div>
+                <div class="cal-day"><span class="cal-num">2</span></div>
+                <div class="cal-day h1"><span class="cal-num">3</span><span class="cal-amt">₱1.3k</span></div>
+                <div class="cal-day"><span class="cal-num">4</span></div>
+                <div class="cal-day h2"><span class="cal-num">5</span><span class="cal-amt">₱4.4k</span></div>
+                <div class="cal-day"><span class="cal-num">6</span></div>
+                <div class="cal-day"><span class="cal-num">7</span></div>
+                <div class="cal-day"><span class="cal-num">8</span></div>
+                <div class="cal-day"><span class="cal-num">9</span></div>
+                <div class="cal-day h1"><span class="cal-num">10</span><span class="cal-amt">₱2.9k</span></div>
+                <div class="cal-day"><span class="cal-num">11</span></div>
+                <div class="cal-day"><span class="cal-num">12</span></div>
+                <div class="cal-day"><span class="cal-num">13</span></div>
+                <div class="cal-day"><span class="cal-num">14</span></div>
+                <div class="cal-day h3 selected"><span class="cal-num">15</span><span class="cal-amt">₱18k</span></div>
+                <div class="cal-day"><span class="cal-num">16</span></div>
+                <div class="cal-day"><span class="cal-num">17</span></div>
+                <div class="cal-day"><span class="cal-num">18</span></div>
+                <div class="cal-day h1"><span class="cal-num">19</span><span class="cal-amt">₱1.7k</span></div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -545,7 +1322,20 @@
             </ul>
           </div>
           <div class="showcase-media">
-            <img src="images/table.png" alt="Expense tracker ledger table with month gaps" />
+            <div class="ui-card" style="padding:0;overflow:hidden;">
+              <table class="ledger tabular" style="min-width:100%;">
+                <thead>
+                  <tr><th>Date <span class="sort-arrow">↓</span></th><th class="num">Amount</th><th class="num">Total Sum</th></tr>
+                </thead>
+                <tbody>
+                  <tr class="row-data"><td class="bold-cell">Dec 26, 2026</td><td class="num bold-cell">₱1,750.00</td><td class="num muted-cell">₱17,330.00</td></tr>
+                  <tr class="row-data"><td class="bold-cell">Dec 10, 2026</td><td class="num bold-cell">₱2,890.00</td><td class="num muted-cell">₱15,580.00</td></tr>
+                  <tr class="gap-row"><td colspan="3"></td></tr>
+                  <tr class="row-data"><td class="bold-cell">Nov 24, 2026</td><td class="num bold-cell">₱2,680.00</td><td class="num muted-cell">₱11,440.00</td></tr>
+                  <tr class="row-data"><td class="bold-cell">Nov 11, 2026</td><td class="num bold-cell">₱3,150.00</td><td class="num muted-cell">₱8,760.00</td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </div>
@@ -598,29 +1388,201 @@ npm run dev</pre>
   </footer>
 
   <script>
+    // Theme toggle (syncs all live UI previews automatically)
     const root = document.documentElement;
     const toggle = document.getElementById('themeToggle');
+    const themeIcon = document.getElementById('themeIcon');
+    const MOON = '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
+    const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>';
+
+    function applyTheme(dark) {
+      root.classList.toggle('dark', dark);
+      themeIcon.innerHTML = dark ? SUN : MOON;
+    }
+
     const savedTheme = localStorage.getItem('landing-theme');
-    if (savedTheme === 'dark') root.classList.add('dark');
+    applyTheme(savedTheme ? savedTheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches);
+
     toggle.addEventListener('click', () => {
-      const dark = root.classList.toggle('dark');
+      const dark = !root.classList.contains('dark');
+      applyTheme(dark);
       localStorage.setItem('landing-theme', dark ? 'dark' : 'light');
     });
 
-    const previewImg = document.getElementById('previewImg');
+    // Tabbed live preview switcher
     const previewCaption = document.getElementById('previewCaption');
-    document.querySelectorAll('.tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab-btn').forEach((b) => {
-          b.classList.remove('active');
-          b.setAttribute('aria-selected', 'false');
-        });
-        btn.classList.add('active');
-        btn.setAttribute('aria-selected', 'true');
-        previewImg.src = btn.dataset.img;
-        previewImg.alt = `Expense Tracker ${btn.textContent} preview`;
-        previewCaption.textContent = btn.dataset.caption;
+    function switchTab(panelId) {
+      document.querySelectorAll('.tab-btn').forEach((b) => {
+        const active = b.dataset.panel === panelId;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+        if (active) previewCaption.textContent = b.dataset.caption;
       });
+      document.querySelectorAll('.panel').forEach((p) => {
+        p.classList.toggle('active', p.id === panelId);
+      });
+    }
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.panel));
+    });
+
+    // Interactive Dec 2026 Heatmap Calendar
+    const calEntries = {
+      3: { total: '₱1,250.00', short: '₱1.3k', heat: 'h1', items: [{ name: 'General Expenses', note: 'Morning coffee & snacks', amt: '₱1,250.00', color: 'var(--accent)' }] },
+      5: { total: '₱4,410.00', short: '₱4.4k', heat: 'h2', items: [{ name: 'Utilities & Bills', note: 'Electric bill', amt: '₱4,410.00', color: '#5856D6' }] },
+      10: { total: '₱2,890.00', short: '₱2.9k', heat: 'h1', items: [{ name: 'General Expenses', note: 'Printer ink & stationery', amt: '₱2,890.00', color: 'var(--accent)' }] },
+      15: {
+        total: '₱18,000.00', short: '₱18k', heat: 'h3',
+        items: [
+          { name: 'Salary — Ana', note: 'Mid-month payout', amt: '₱9,500.00', color: '#FF9F0A' },
+          { name: 'Salary — Marco', note: 'Mid-month payout', amt: '₱8,500.00', color: '#34C759' }
+        ]
+      },
+      19: { total: '₱1,699.00', short: '₱1.7k', heat: 'h1', items: [{ name: 'Utilities & Bills', note: 'Fiber internet subscription', amt: '₱1,699.00', color: '#5856D6' }] },
+      26: { total: '₱1,750.00', short: '₱1.8k', heat: 'h1', items: [{ name: 'General Expenses', note: 'Groceries & household items', amt: '₱1,750.00', color: 'var(--accent)' }] }
+    };
+    const calGrid = document.getElementById('interactiveCalendar');
+    const dayPanelTitle = document.getElementById('dayPanelTitle');
+    const dayPanelTotal = document.getElementById('dayPanelTotal');
+    const dayPanelEntries = document.getElementById('dayPanelEntries');
+    let selectedDay = 15;
+
+    function renderDayPanel(day) {
+      dayPanelTitle.textContent = `Dec ${day}, 2026`;
+      const data = calEntries[day];
+      if (!data) {
+        dayPanelTotal.textContent = 'No entries recorded';
+        dayPanelEntries.innerHTML = '<div style="padding:18px 0;font-size:13px;color:var(--text-tertiary);">Tap a highlighted day to inspect its expenses.</div>';
+        return;
+      }
+      dayPanelTotal.textContent = `Total: ${data.total}`;
+      dayPanelEntries.innerHTML = data.items.map((item) => `
+        <div class="day-entry">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <span class="legend-dot" style="background:${item.color}"></span>
+            <div style="min-width:0;">
+              <div style="font-weight:500;">${item.name}</div>
+              <div class="day-entry-meta">${item.note}</div>
+            </div>
+          </div>
+          <div class="tabular" style="font-weight:600;flex-shrink:0;">${item.amt}</div>
+        </div>
+      `).join('');
+    }
+
+    const cells = [
+      ...['29','30'].map((n) => ({ label: n, muted: true })),
+      ...Array.from({ length: 31 }, (_, i) => ({ label: i + 1, muted: false })),
+      ...['1','2'].map((n) => ({ label: n, muted: true }))
+    ];
+    cells.forEach((cell) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const data = !cell.muted ? calEntries[cell.label] : null;
+      btn.className = 'cal-day' + (cell.muted ? ' muted' : '') + (data ? ` ${data.heat}` : '') + (!cell.muted && cell.label === 26 ? ' today' : '') + (!cell.muted && cell.label === selectedDay ? ' selected' : '');
+      btn.innerHTML = `<span class="cal-num">${cell.label}</span>${data ? `<span class="cal-amt">${data.short}</span>` : ''}`;
+      if (!cell.muted) {
+        btn.addEventListener('click', () => {
+          selectedDay = cell.label;
+          calGrid.querySelectorAll('.cal-day').forEach((el) => el.classList.remove('selected'));
+          btn.classList.add('selected');
+          renderDayPanel(cell.label);
+        });
+      }
+      calGrid.appendChild(btn);
+    });
+    renderDayPanel(selectedDay);
+
+    // Interactive Calculator (safe recursive-descent parser, no eval)
+    let expr = '400*2+120';
+    const calcExprEl = document.getElementById('calcExpr');
+    const calcTotalEl = document.getElementById('calcTotal');
+    const finalAmtEl = document.getElementById('finalAmtDisplay');
+
+    function safeEval(input) {
+      const clean = input.replace(/\s+/g, '');
+      if (!clean || !/^[0-9+\-*/.]+$/.test(clean)) return null;
+      const tokens = clean.match(/\d*\.?\d+|[+\-*/]/g);
+      if (!tokens) return null;
+      let i = 0;
+      const parseFactor = () => {
+        if (tokens[i] === '-') { i++; return -parseFactor(); }
+        if (tokens[i] === '+') { i++; return parseFactor(); }
+        const val = parseFloat(tokens[i++]);
+        return Number.isFinite(val) ? val : NaN;
+      };
+      const parseTerm = () => {
+        let v = parseFactor();
+        while (tokens[i] === '*' || tokens[i] === '/') {
+          const op = tokens[i++];
+          const r = parseFactor();
+          v = op === '*' ? v * r : r === 0 ? NaN : v / r;
+        }
+        return v;
+      };
+      const parseExpr = () => {
+        let v = parseTerm();
+        while (tokens[i] === '+' || tokens[i] === '-') {
+          const op = tokens[i++];
+          const r = parseTerm();
+          v = op === '+' ? v + r : v - r;
+        }
+        return v;
+      };
+      const result = parseExpr();
+      return Number.isFinite(result) ? Math.max(0, result) : null;
+    }
+
+    function fmtNum(n) {
+      return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function renderCalc() {
+      const pretty = expr.replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−');
+      calcExprEl.textContent = pretty || '0';
+      const val = safeEval(expr.replace(/[+\-*/.]$/, ''));
+      const formatted = fmtNum(val ?? 0);
+      calcTotalEl.textContent = `₱${formatted}`;
+      finalAmtEl.textContent = formatted;
+    }
+
+    document.getElementById('calcKeys').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-k]');
+      if (!btn) return;
+      const k = btn.dataset.k;
+      if (k === 'C') {
+        expr = '';
+      } else if (k === 'BS') {
+        expr = expr.slice(0, -1);
+      } else if (k === '=') {
+        const val = safeEval(expr.replace(/[+\-*/.]$/, ''));
+        expr = val !== null ? String(Math.round(val * 100) / 100) : '';
+      } else if ('+-*/'.includes(k)) {
+        if (!expr) { if (k === '-') expr = '-'; }
+        else if ('+-*/'.includes(expr[expr.length - 1])) expr = expr.slice(0, -1) + k;
+        else expr += k;
+      } else if (k === '.') {
+        const part = expr.split(/[+\-*/]/).pop() || '';
+        if (!part.includes('.')) expr += part === '' ? '0.' : '.';
+      } else {
+        expr += k;
+      }
+      renderCalc();
+    });
+
+    // Calculator Left / Right live switcher
+    const calcBody = document.getElementById('liveCalcBody');
+    const posLeftBtn = document.getElementById('posLeftBtn');
+    const posRightBtn = document.getElementById('posRightBtn');
+    posLeftBtn.addEventListener('click', () => {
+      calcBody.classList.remove('right-side');
+      posLeftBtn.classList.add('active');
+      posRightBtn.classList.remove('active');
+    });
+    posRightBtn.addEventListener('click', () => {
+      calcBody.classList.add('right-side');
+      posRightBtn.classList.add('active');
+      posLeftBtn.classList.remove('active');
     });
   </script>
 </body>
