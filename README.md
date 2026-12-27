@@ -1,9 +1,11 @@
 # Expense Tracker (Offline Edition)
 
-A clean, fast, **100% offline** expense tracker designed for Android tablets and desktop browsers.
+A clean, fast, **100% offline** expense tracker **optimized for Android tablets** and desktop browsers.
 
 - **Website & Feature Tour:** https://ardzeyftw.github.io/expense-tracker-offline/
-- **Download Android APK:** https://github.com/ardzeyFTW/expense-tracker-offline/releases/latest
+- **Download Android Tablet APK:** https://github.com/ardzeyFTW/expense-tracker-offline/releases/latest
+
+> **Note:** The Android APK is currently optimized for **tablets** (large-screen layout). Phone-sized screens are not fully polished yet.
 
 ## Highlights
 
