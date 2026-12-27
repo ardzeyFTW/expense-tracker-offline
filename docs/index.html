@@ -699,6 +699,7 @@
 
     /* Install & Local Run */
     .install-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .install-grid .card { display: flex; flex-direction: column; }
     .steps { counter-reset: step; list-style: none; display: grid; gap: 12px; margin-top: 16px; }
     .steps li {
       counter-increment: step;
@@ -708,6 +709,8 @@
       color: var(--text-secondary);
       align-items: flex-start;
     }
+    .steps li span { flex: 1; min-width: 0; line-height: 1.55; }
+    .steps li strong { color: var(--text-primary); font-weight: 600; }
     .steps li::before {
       content: counter(step);
       flex-shrink: 0;
@@ -1352,11 +1355,11 @@
             <h3>Android Tablet / Phone APK</h3>
             <p>Installs standalone under <code>com.expensetracker.offline</code> with zero internet permissions.</p>
             <ol class="steps">
-              <li>Download <strong>expense-tracker-offline.apk</strong> from the latest GitHub Release.</li>
-              <li>Tap the downloaded APK and allow installation from your browser or Files app if prompted.</li>
-              <li>Open Expense Tracker — no sign-in required. Use <strong>Settings → Export</strong> anytime for backups.</li>
+              <li><span>Download <strong>expense-tracker-offline.apk</strong> from the latest GitHub Release.</span></li>
+              <li><span>Tap the downloaded APK and allow installation from your browser or Files app if prompted.</span></li>
+              <li><span>Open Expense Tracker — no sign-in required. Use <strong>Settings → Export</strong> anytime for backups.</span></li>
             </ol>
-            <div style="margin-top:20px;">
+            <div style="margin-top:auto;padding-top:20px;">
               <a class="btn btn-primary btn-sm" href="https://github.com/ardzeyFTW/expense-tracker-offline/releases/latest/download/expense-tracker-offline.apk">
                 Download v1.0.0 APK
               </a>
