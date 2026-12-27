@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expense Tracker Offline — Private Tablet &amp; Browser Ledger</title>
+  <meta name="description" content="A calm, Apple-inspired expense tracker that runs 100% offline. Zero internet permissions, no accounts, built-in calculator, spending heatmap calendar, analytics charts, and JSON backups." />
+  <link rel="icon" type="image/png" href="images/app-icon.png" />
+  <style>
+    :root {
+      --bg-canvas: #F5F5F7;
+      --bg-surface: #FFFFFF;
+      --bg-elevated: #FFFFFF;
+      --bg-nav: rgba(245, 245, 247, 0.78);
+      --bg-segmented: rgba(0, 0, 0, 0.055);
+      --bg-hover: rgba(0, 0, 0, 0.04);
+      --text-primary: #1D1D1F;
+      --text-secondary: #6E6E73;
+      --text-tertiary: #86868B;
+      --border: rgba(0, 0, 0, 0.08);
+      --border-strong: rgba(0, 0, 0, 0.14);
+      --accent: #0071E3;
+      --accent-hover: #0077ED;
+      --accent-soft: rgba(0, 113, 227, 0.10);
+      --success: #34C759;
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.03), 0 12px 32px rgba(0, 0, 0, 0.05);
+      --shadow-pill: 0 1px 3px rgba(0, 0, 0, 0.10);
+      color-scheme: light;
+    }
+
+    html.dark {
+      --bg-canvas: #000000;
+      --bg-surface: #1C1C1E;
+      --bg-elevated: #2C2C2E;
+      --bg-nav: rgba(14, 14, 16, 0.78);
+      --bg-segmented: rgba(255, 255, 255, 0.10);
+      --bg-hover: rgba(255, 255, 255, 0.06);
+      --text-primary: #F5F5F7;
+      --text-secondary: #98989D;
+      --text-tertiary: #6E6E73;
+      --border: rgba(255, 255, 255, 0.10);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --accent: #0A84FF;
+      --accent-hover: #409CFF;
+      --accent-soft: rgba(10, 132, 255, 0.16);
+      --success: #30D158;
+      --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.5);
+      --shadow-pill: 0 1px 3px rgba(0, 0, 0, 0.45);
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    a { color: inherit; text-decoration: none; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+    /* Sticky Frosted Nav */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: var(--bg-nav);
+      backdrop-filter: blur(18px) saturate(180%);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 16px;
+      letter-spacing: -0.015em;
+    }
+    .brand img {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+    .nav-links a:hover { color: var(--text-primary); }
+    .nav-actions { display: flex; align-items: center; gap: 10px; }
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+    }
+    .icon-btn:hover { background: var(--bg-hover); color: var(--text-primary); border-color: var(--border-strong); }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 42px;
+      padding: 0 20px;
+      border-radius: 9999px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: transform 120ms ease, background 150ms ease, border-color 150ms ease;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-sm { min-height: 36px; padding: 0 16px; font-size: 13px; }
+    .btn-primary { background: var(--accent); color: #fff; border: 1px solid transparent; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-strong); }
+    .btn-secondary:hover { background: var(--bg-hover); }
+
+    /* Hero */
+    .hero { padding: 72px 0 48px; text-align: center; }
+    .hero-icon {
+      width: 84px;
+      height: 84px;
+      border-radius: 22px;
+      box-shadow: var(--shadow-card);
+      border: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+    .hero h1 {
+      font-size: clamp(36px, 5.2vw, 56px);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.08;
+      max-width: 780px;
+      margin: 0 auto 18px;
+    }
+    .hero p.lead {
+      font-size: clamp(16px, 2vw, 19px);
+      color: var(--text-secondary);
+      max-width: 620px;
+      margin: 0 auto 32px;
+      line-height: 1.55;
+    }
+    .hero-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
+    .hero-meta {
+      margin-top: 16px;
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+
+    /* Interactive Preview Switcher */
+    .preview-section { padding: 24px 0 72px; }
+    .tab-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 14px;
+      background: var(--bg-segmented);
+      margin: 0 auto 24px;
+    }
+    .tab-wrap { text-align: center; }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 8px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 150ms ease, color 150ms ease, box-shadow 150ms ease;
+    }
+    .tab-btn:hover { color: var(--text-primary); }
+    .tab-btn.active {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-pill);
+    }
+    .device-frame {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 14px;
+      box-shadow: var(--shadow-card);
+      max-width: 980px;
+      margin: 0 auto;
+    }
+    .device-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: #F5F5F7;
+    }
+    .preview-caption {
+      margin-top: 14px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    /* Privacy Strip */
+    .privacy-strip { padding: 28px 0; }
+    .privacy-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+    }
+    .stat-label { font-size: 12px; font-weight: 500; color: var(--text-tertiary); margin-bottom: 4px; }
+    .stat-value { font-size: 18px; font-weight: 600; letter-spacing: -0.015em; }
+
+    /* Sections */
+    section.block { padding: 64px 0; }
+    .section-head { text-align: center; max-width: 620px; margin: 0 auto 40px; }
+    .section-head h2 { font-size: clamp(28px, 3.6vw, 38px); font-weight: 700; letter-spacing: -0.025em; margin-bottom: 10px; }
+    .section-head p { font-size: 16px; color: var(--text-secondary); }
+
+    /* Feature Grid */
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+    }
+    .card h3 { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 8px; }
+    .card p { font-size: 14px; color: var(--text-secondary); line-height: 1.55; }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 9999px;
+      display: inline-block;
+      margin-bottom: 14px;
+    }
+
+    /* Alternating Showcase */
+    .showcase-row {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 40px;
+      align-items: center;
+      margin-bottom: 56px;
+    }
+    .showcase-row:last-child { margin-bottom: 0; }
+    .showcase-row.reverse { grid-template-columns: 1.25fr 1fr; }
+    .showcase-row.reverse .showcase-text { order: 2; }
+    .showcase-row.reverse .showcase-media { order: 1; }
+    .showcase-text h3 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 12px; }
+    .showcase-text p { font-size: 15px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 14px; }
+    .showcase-list { list-style: none; display: grid; gap: 8px; font-size: 14px; color: var(--text-secondary); }
+    .showcase-list li::before { content: "•"; color: var(--accent); font-weight: 700; margin-right: 10px; }
+    .showcase-media {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 10px;
+      box-shadow: var(--shadow-card);
+    }
+    .showcase-media img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    /* Install & Local Run */
+    .install-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+    .steps { counter-reset: step; list-style: none; display: grid; gap: 12px; margin-top: 16px; }
+    .steps li {
+      counter-increment: step;
+      display: flex;
+      gap: 12px;
+      font-size: 14px;
+      color: var(--text-secondary);
+      align-items: flex-start;
+    }
+    .steps li::before {
+      content: counter(step);
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    pre.code {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      overflow-x: auto;
+      color: var(--text-primary);
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 36px 0;
+      font-size: 13px;
+      color: var(--text-tertiary);
+    }
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    footer a:hover { color: var(--text-primary); }
+
+    @media (max-width: 900px) {
+      .nav-links { display: none; }
+      .privacy-grid { grid-template-columns: repeat(2, 1fr); }
+      .feature-grid { grid-template-columns: 1fr; }
+      .showcase-row, .showcase-row.reverse { grid-template-columns: 1fr; gap: 24px; }
+      .showcase-row.reverse .showcase-text { order: 1; }
+      .showcase-row.reverse .showcase-media { order: 2; }
+      .install-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#top">
+        <img src="images/app-icon.png" alt="Expense Tracker icon" />
+        <span>Expense Tracker</span>
+      </a>
+      <nav class="nav-links" aria-label="Page sections">
+        <a href="#features">Features</a>
+        <a href="#screenshots">Overview</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#install">Install</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle dark mode" title="Toggle theme">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+        <a class="btn btn-primary btn-sm" href="https://github.com/ardzeyFTW/expense-tracker-offline/releases/latest/download/expense-tracker-offline.apk">
+          Download APK
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container">
+        <img class="hero-icon" src="images/app-icon.png" alt="Expense Tracker Midnight Ledger icon" />
+        <h1>Simple expense tracking.<br />100% offline.</h1>
+        <p class="lead">
+          A clean, calm ledger designed for Android tablets and browsers. Organize spending by folders, crunch numbers with a built-in calculator, and keep every entry strictly on your device — with zero internet permissions.
+        </p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="https://github.com/ardzeyFTW/expense-tracker-offline/releases/latest/download/expense-tracker-offline.apk">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            Download Android APK
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/ardzeyFTW/expense-tracker-offline" target="_blank" rel="noopener">
+            View Source on GitHub
+          </a>
+        </div>
+        <p class="hero-meta tabular">v1.0.0 · Android 8.0+ · com.expensetracker.offline · No Account Required</p>
+      </div>
+    </section>
+
+    <section class="preview-section" id="screenshots">
+      <div class="container">
+        <div class="tab-wrap">
+          <div class="tab-bar" role="tablist" aria-label="App previews">
+            <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-img="images/analytics.png" data-caption="Continuously scrollable Monthly Spending bars, Breakdown by Tracker donut, and optional Spending Trend.">Analytics</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-img="images/calendar.png" data-caption="Spending Heatmap calendar highlights heavier days at a glance with smooth vertical month transitions.">Heatmap Calendar</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-img="images/table.png" data-caption="Clean ledger table with running totals, sortable columns, and subtle month &amp; year spacing.">Ledger Table</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-img="images/calculator.png" data-caption="Dedicated Add Entry popup with a standard arithmetic keypad and auto-focused Final Amount.">Calculator</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-img="images/recent.png" data-caption="Latest entries across all trackers, grouped with clear date and month gaps.">Recent Entries</button>
+          </div>
+        </div>
+        <div class="device-frame">
+          <img id="previewImg" src="images/analytics.png" alt="Expense Tracker Analytics preview" />
+        </div>
+        <p id="previewCaption" class="preview-caption">Continuously scrollable Monthly Spending bars, Breakdown by Tracker donut, and optional Spending Trend.</p>
+      </div>
+    </section>
+
+    <section class="privacy-strip" id="privacy">
+      <div class="container">
+        <div class="privacy-grid">
+          <div>
+            <div class="stat-label">Internet Permission</div>
+            <div class="stat-value">Removed</div>
+          </div>
+          <div>
+            <div class="stat-label">Cloud Sync / Login</div>
+            <div class="stat-value">None</div>
+          </div>
+          <div>
+            <div class="stat-label">Ads &amp; Analytics</div>
+            <div class="stat-value">Zero</div>
+          </div>
+          <div>
+            <div class="stat-label">Data Storage</div>
+            <div class="stat-value">Device Only</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="features">
+      <div class="container">
+        <div class="section-head">
+          <h2>Built for everyday clarity</h2>
+          <p>Everything you need to track household bills, salaries, and daily expenses without clutter or subscriptions.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="card">
+            <span class="dot" style="background:#34C759"></span>
+            <h3>100% Offline &amp; Private</h3>
+            <p>The Android APK literally removes <code>INTERNET</code> and auto-update permissions. Your financial records never leave your tablet or browser.</p>
+          </article>
+          <article class="card">
+            <span class="dot" style="background:#0071E3"></span>
+            <h3>Built-in Arithmetic Calculator</h3>
+            <p>Add expressions like <code>400*2 + 120</code> right inside the Add Entry popup. Flip the keypad to the Left or Right side in Settings.</p>
+          </article>
+          <article class="card">
+            <span class="dot" style="background:#FF9F0A"></span>
+            <h3>Heatmap Calendar &amp; Charts</h3>
+            <p>See spending patterns instantly with a shaded monthly heatmap, scrollable bar charts, and a tracker breakdown donut.</p>
+          </article>
+          <article class="card">
+            <span class="dot" style="background:#5856D6"></span>
+            <h3>Folders &amp; Running Totals</h3>
+            <p>Group trackers into folders (like <em>Salary</em> or <em>Utilities</em>) with custom tags, year filters, and all-time or monthly running sums.</p>
+          </article>
+          <article class="card">
+            <span class="dot" style="background:#00C7BE"></span>
+            <h3>JSON Export &amp; Import</h3>
+            <p>Back up your entire ledger to a single JSON file anytime and restore or transfer it to another device with one tap.</p>
+          </article>
+          <article class="card">
+            <span class="dot" style="background:#AF52DE"></span>
+            <h3>Light, Dark &amp; Multi-Currency</h3>
+            <p>Follows your screen preference or switch manually. Choose PHP, USD, EUR, JPY, GBP, or SGD plus your preferred date format.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="container">
+        <div class="showcase-row">
+          <div class="showcase-text">
+            <h3>Add entries with a real calculator</h3>
+            <p>No jumping between your calculator app and your tracker. Opening Add Entry puts the cursor right inside <strong>Final Amount</strong> so you can type immediately or tap the keypad.</p>
+            <ul class="showcase-list">
+              <li>Supports <code>+</code>, <code>−</code>, <code>×</code>, <code>÷</code>, decimals, and <code>00</code></li>
+              <li>Switch keypad to Left or Right with visual preview cards</li>
+              <li>Custom date picker &amp; unsaved-changes confirmation</li>
+            </ul>
+          </div>
+          <div class="showcase-media">
+            <img src="images/calculator.png" alt="Add Entry popup with built-in calculator keypad" />
+          </div>
+        </div>
+
+        <div class="showcase-row reverse">
+          <div class="showcase-text">
+            <h3>Spot heavy spending days fast</h3>
+            <p>Your Overview opens directly to the Spending Heatmap calendar — tap any day to inspect entries or add a new one on the spot.</p>
+            <ul class="showcase-list">
+              <li>Choose Heatmap, Daily Totals, or Color-Coded Dots</li>
+              <li>Tap dimmed adjacent-month dates to jump smoothly</li>
+              <li>Toggle any homepage chart on or off in Settings</li>
+            </ul>
+          </div>
+          <div class="showcase-media">
+            <img src="images/calendar.png" alt="Spending Heatmap calendar view" />
+          </div>
+        </div>
+
+        <div class="showcase-row">
+          <div class="showcase-text">
+            <h3>A ledger table that stays easy to read</h3>
+            <p>Built for multi-year records with filter-scoped running totals, sortable columns, and calm spacing between months and years.</p>
+            <ul class="showcase-list">
+              <li>Per-year filter (defaults to current year, saved per tracker)</li>
+              <li>Full-width frosted sticky header as you scroll</li>
+              <li>Edit, duplicate, move between trackers, or delete with Undo</li>
+            </ul>
+          </div>
+          <div class="showcase-media">
+            <img src="images/table.png" alt="Expense tracker ledger table with month gaps" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="install">
+      <div class="container">
+        <div class="section-head">
+          <h2>Get started in seconds</h2>
+          <p>Install directly on Android or run it locally in any modern browser.</p>
+        </div>
+        <div class="install-grid">
+          <article class="card">
+            <h3>Android Tablet / Phone APK</h3>
+            <p>Installs standalone under <code>com.expensetracker.offline</code> with zero internet permissions.</p>
+            <ol class="steps">
+              <li>Download <strong>expense-tracker-offline.apk</strong> from the latest GitHub Release.</li>
+              <li>Tap the downloaded APK and allow installation from your browser or Files app if prompted.</li>
+              <li>Open Expense Tracker — no sign-in required. Use <strong>Settings → Export</strong> anytime for backups.</li>
+            </ol>
+            <div style="margin-top:20px;">
+              <a class="btn btn-primary btn-sm" href="https://github.com/ardzeyFTW/expense-tracker-offline/releases/latest/download/expense-tracker-offline.apk">
+                Download v1.0.0 APK
+              </a>
+            </div>
+          </article>
+
+          <article class="card">
+            <h3>Run Locally in a Browser</h3>
+            <p>Works in Chrome, Edge, Safari, or Firefox — all data stays in your browser's local storage.</p>
+            <pre class="code">git clone https://github.com/ardzeyFTW/expense-tracker-offline.git
+cd expense-tracker-offline
+npm install
+npm run dev</pre>
+            <p style="margin-top:12px;font-size:13px;color:var(--text-tertiary);">To compile your own APK, run <code>npm run build</code>, <code>npx cap sync android</code>, and <code>./gradlew assembleDebug</code> inside <code>android/</code>.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>Expense Tracker (Offline Edition) · Built by <a href="https://github.com/ardzeyFTW" target="_blank" rel="noopener">ardzeyFTW</a></span>
+      <div style="display:flex;gap:20px;">
+        <a href="https://github.com/ardzeyFTW/expense-tracker-offline" target="_blank" rel="noopener">GitHub Repo</a>
+        <a href="https://github.com/ardzeyFTW/expense-tracker-offline/releases" target="_blank" rel="noopener">Releases</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const root = document.documentElement;
+    const toggle = document.getElementById('themeToggle');
+    const savedTheme = localStorage.getItem('landing-theme');
+    if (savedTheme === 'dark') root.classList.add('dark');
+    toggle.addEventListener('click', () => {
+      const dark = root.classList.toggle('dark');
+      localStorage.setItem('landing-theme', dark ? 'dark' : 'light');
+    });
+
+    const previewImg = document.getElementById('previewImg');
+    const previewCaption = document.getElementById('previewCaption');
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => {
+          b.classList.remove('active');
+          b.setAttribute('aria-selected', 'false');
+        });
+        btn.classList.add('active');
+        btn.setAttribute('aria-selected', 'true');
+        previewImg.src = btn.dataset.img;
+        previewImg.alt = `Expense Tracker ${btn.textContent} preview`;
+        previewCaption.textContent = btn.dataset.caption;
+      });
+    });
+  </script>
+</body>
+</html>
