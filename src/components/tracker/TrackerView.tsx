@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowRightLeft,
@@ -126,6 +126,7 @@ export function TrackerView({
     folders,
     trackers,
     entries,
+    recentlyAddedEntryIds,
     settings,
     deleteEntry,
     duplicateEntry,
@@ -155,6 +156,40 @@ export function TrackerView({
   } | null>(null);
   const [trackerMenu, setTrackerMenu] = useState<MenuCoords | null>(null);
   const [confirmDeleteTracker, setConfirmDeleteTracker] = useState(false);
+  const [exitingEntryIds, setExitingEntryIds] = useState<Set<string>>(new Set());
+  const prevEntryTopsRef = useRef<Map<string, number>>(new Map());
+
+  // Smooth FLIP animation so remaining entry rows glide into place on add/edit/delete
+  const entriesOrderKey = `${tracker.id}|${entries
+    .filter((e) => e.trackerId === tracker.id)
+    .map((e) => `${e.id}:${e.date}:${e.amount}`)
+    .join(',')}`;
+
+  useLayoutEffect(() => {
+    const els = document.querySelectorAll<HTMLElement>('[data-entry-row]');
+    const nextTops = new Map<string, number>();
+
+    els.forEach((el) => {
+      const id = el.dataset.entryRow!;
+      const rect = el.getBoundingClientRect();
+      if (rect.height === 0) return;
+      nextTops.set(id, rect.top);
+
+      const prevTop = prevEntryTopsRef.current.get(id);
+      if (prevTop !== undefined) {
+        const dy = prevTop - rect.top;
+        if (Math.abs(dy) > 1) {
+          el.style.transition = 'none';
+          el.style.transform = `translateY(${dy}px)`;
+          el.getBoundingClientRect();
+          el.style.transition = 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+          el.style.transform = 'translateY(0)';
+        }
+      }
+    });
+
+    prevEntryTopsRef.current = nextTops;
+  }, [entriesOrderKey]);
 
   const chartWrapRef = useRef<HTMLDivElement | null>(null);
   const [chartResizeTick, setChartResizeTick] = useState(0);
@@ -378,22 +413,6 @@ export function TrackerView({
     setRowMenu({ entryId, coords, showMove: false });
   };
 
-  const handleOpenTrackerMenu = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (trackerMenu) {
-      setTrackerMenu(null);
-      return;
-    }
-    const coords = computeFixedMenuCoords(
-      e.currentTarget.getBoundingClientRect(),
-      180,
-      104,
-      true
-    );
-    setHeaderMenu(null);
-    setRowMenu(null);
-    setTrackerMenu(coords);
-  };
-
   const activeRowEntry = rowMenu
     ? trackerEntries.find((e) => e.id === rowMenu.entryId) ?? null
     : null;
@@ -433,22 +452,22 @@ export function TrackerView({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Sticky Clean Tracker Header — spans edge-to-edge across the scroll pane */}
-      <div className="glass-sticky-header sticky -top-6 z-20 -mx-4 -mt-6 border-b border-[var(--border-hairline)] sm:-mx-6 lg:-mx-8">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 pt-6 pb-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+      <div className="glass-sticky-header sticky -top-4 sm:-top-6 z-20 -mx-3 -mt-4 border-b border-[var(--border-hairline)] sm:-mx-6 sm:-mt-6 lg:-mx-8">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-3 pt-3.5 pb-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:pt-6 sm:pb-4 lg:px-8">
           <div className="min-w-0">
             {folder && (
               <p className="mb-0.5 text-[12px] font-medium text-[var(--text-tertiary)]">
                 {folder.name}
               </p>
             )}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3">
               <span
                 className="h-3 w-3 shrink-0 rounded-full"
                 style={{ backgroundColor: tracker.color }}
               />
-              <h1 className="truncate text-[26px] sm:text-[30px] font-semibold tracking-[-0.02em] leading-[1.15] text-[var(--text-primary)]">
+              <h1 className="truncate text-[22px] sm:text-[28px] lg:text-[30px] font-semibold tracking-[-0.02em] leading-[1.15] text-[var(--text-primary)]">
                 {tracker.name}
               </h1>
             </div>
@@ -473,15 +492,6 @@ export function TrackerView({
               <Plus className="h-4 w-4" strokeWidth={2} />
               Add Entry
             </button>
-
-            <button
-              type="button"
-              onClick={handleOpenTrackerMenu}
-              aria-label="Tracker options"
-              className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] hig-transition"
-            >
-              <MoreHorizontal className="h-[18px] w-[18px]" strokeWidth={1.75} />
-            </button>
           </div>
         </div>
       </div>
@@ -499,11 +509,11 @@ export function TrackerView({
               {formatCurrency(filteredTotal, settings.currency)}
             </p>
           </div>
-          <div className="mt-5 border-t border-[var(--border-hairline)] pt-3.5">
-            <p className="text-[11px] font-medium text-[var(--text-tertiary)]">Entries</p>
-            <p className="mt-0.5 text-[15px] font-semibold text-[var(--text-primary)] tabular-nums">
+          <div className="mt-5 flex items-center justify-between border-t border-[var(--border-hairline)] pt-3.5">
+            <span className="text-[12px] font-medium text-[var(--text-tertiary)]">Entries</span>
+            <span className="text-[15px] font-semibold text-[var(--text-primary)] tabular-nums">
               {visibleEntries.length}
-            </p>
+            </span>
           </div>
         </div>
 
@@ -564,7 +574,9 @@ export function TrackerView({
                   fill={tracker.color}
                   radius={[6, 6, 0, 0]}
                   maxBarSize={36}
-                  isAnimationActive={false}
+                  isAnimationActive={true}
+                  animationDuration={380}
+                  animationEasing="ease-out"
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -572,9 +584,162 @@ export function TrackerView({
         </div>
       </div>
 
-      {/* Data Table */}
+      {/* Data List (Mobile) + Table (Desktop/Tablet) */}
       <div className="surface-card overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Mobile card list */}
+        <div className="md:hidden">
+          {visibleEntries.length > 0 && (
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-3.5 py-2.5 no-print">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
+                Entries
+              </span>
+              <div className="flex items-center gap-1.5">
+                <SelectDropdown
+                  ariaLabel="Sort entries by"
+                  value={sortField}
+                  options={[
+                    { value: 'date', label: 'Date' },
+                    { value: 'amount', label: 'Amount' },
+                    { value: 'totalSum', label: 'Total Sum' },
+                    { value: 'month', label: 'Month' },
+                    { value: 'notes', label: 'Notes' },
+                  ]}
+                  onChange={(nextField) => applySort(nextField as SortField, sortDir)}
+                  buttonClassName="text-[12px] py-1.5 min-h-[34px]"
+                />
+                <button
+                  type="button"
+                  onClick={() => applySort(sortField, sortDir === 'asc' ? 'desc' : 'asc')}
+                  aria-label={sortDir === 'asc' ? 'Sort descending' : 'Sort ascending'}
+                  className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] hig-transition active:scale-[0.96]"
+                >
+                  {sortDir === 'asc' ? (
+                    <ArrowUp className="h-3.5 w-3.5" strokeWidth={2} />
+                  ) : (
+                    <ArrowDown className="h-3.5 w-3.5" strokeWidth={2} />
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {visibleEntries.length === 0 ? (
+            <div className="px-5 py-10 text-center">
+              <p className="text-[14px] text-[var(--text-tertiary)]">
+                {trackerEntries.length > 0 && yearFilter !== 'all'
+                  ? `No entries in ${yearFilter}.`
+                  : 'No entries yet in this tracker.'}
+              </p>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                {trackerEntries.length > 0 && yearFilter !== 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => handleYearFilterChange('all')}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-2 text-[14px] font-medium text-[var(--text-primary)] hig-transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] active:scale-[0.985]"
+                  >
+                    Show All Years
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onAddEntry}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 py-2 text-[14px] font-medium text-white hig-transition hover:bg-[var(--accent-hover)] active:scale-[0.985]"
+                >
+                  <Plus className="h-4 w-4" strokeWidth={2} />
+                  Add Entry
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div>
+              {visibleEntries.map((entry, idx) => {
+                const runningSum = runningTotals.get(entry.id) ?? 0;
+                const showGaps =
+                  settings.groupGaps && (sortField === 'date' || sortField === 'month');
+                const prev = idx > 0 ? visibleEntries[idx - 1] : null;
+                const next = idx < visibleEntries.length - 1 ? visibleEntries[idx + 1] : null;
+                const isYearBreak =
+                  showGaps && prev !== null && prev.month.slice(0, 4) !== entry.month.slice(0, 4);
+                const isMonthBreak =
+                  showGaps && prev !== null && !isYearBreak && prev.month !== entry.month;
+                const hasGapAfter =
+                  showGaps && next !== null && next.month !== entry.month;
+
+                return (
+                  <Fragment key={entry.id}>
+                    {isYearBreak && (
+                      <div
+                        aria-hidden="true"
+                        className="flex h-9 items-center border-t border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/80 px-3.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)] tabular-nums"
+                      >
+                        {entry.month.slice(0, 4)}
+                      </div>
+                    )}
+                    {isMonthBreak && (
+                      <div
+                        aria-hidden="true"
+                        className="h-3 border-t border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70"
+                      />
+                    )}
+                    <div
+                      data-entry-row={`m:${entry.id}`}
+                      className={`flex items-center gap-2 px-3.5 py-3 transition-[background-color,box-shadow] duration-700 ease-out ${
+                        hasGapAfter ? '' : 'border-b last:border-b-0 border-[var(--border-hairline)]'
+                      } ${
+                        exitingEntryIds.has(entry.id)
+                          ? 'hig-item-exit'
+                          : recentlyAddedEntryIds.has(entry.id)
+                          ? 'hig-item-enter bg-[var(--accent-soft)] shadow-[inset_3px_0_0_0_var(--accent)]'
+                          : 'hover:bg-[var(--bg-hover)]'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onEditEntry(entry)}
+                        className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left active:scale-[0.99]"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-baseline gap-x-1.5 text-[13px] font-medium text-[var(--text-primary)] tabular-nums">
+                            <span>{formatDisplayDate(entry.date, settings.dateFormat)}</span>
+                            {settings.showTime && (
+                              <span className="text-[11px] font-normal text-[var(--text-tertiary)]">
+                                {formatDisplayTime(entry.time)}
+                              </span>
+                            )}
+                          </div>
+                          {entry.notes && (
+                            <p className="mt-0.5 truncate text-[12px] text-[var(--text-secondary)]">
+                              {entry.notes}
+                            </p>
+                          )}
+                        </div>
+                        <div className="shrink-0 text-right tabular-nums">
+                          <div className="text-[14px] font-semibold text-[var(--text-primary)]">
+                            {formatCurrency(entry.amount, settings.currency)}
+                          </div>
+                          <div className="text-[11px] text-[var(--text-tertiary)]">
+                            {formatCurrency(runningSum, settings.currency)}
+                          </div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => handleOpenRowMenu(e, entry.id)}
+                        aria-label="Entry actions"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--text-tertiary)] hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)] hig-transition no-print"
+                      >
+                        <MoreHorizontal className="h-4 w-4" strokeWidth={1.75} />
+                      </button>
+                    </div>
+                  </Fragment>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[680px] border-collapse">
             <thead>
               <tr className="border-b border-[var(--border-hairline)]">
@@ -656,12 +821,25 @@ export function TrackerView({
                         </tr>
                       )}
                       <tr
+                        data-entry-row={`d:${entry.id}`}
                         onClick={() => onEditEntry(entry)}
-                        className={`group cursor-pointer ${
+                        className={`group cursor-pointer transition-[background-color,box-shadow] duration-700 ease-out ${
                           hasGapAfter ? '' : 'border-b last:border-b-0 border-[var(--border-hairline)]'
-                        } hover:bg-[var(--bg-hover)] hig-transition`}
+                        } ${
+                          exitingEntryIds.has(entry.id)
+                            ? 'hig-item-exit'
+                            : recentlyAddedEntryIds.has(entry.id)
+                            ? 'hig-item-enter bg-[var(--accent-soft)]'
+                            : 'hover:bg-[var(--bg-hover)]'
+                        }`}
                       >
-                        <td className="px-4 py-3.5 whitespace-nowrap">
+                        <td
+                          className={`px-4 py-3.5 whitespace-nowrap transition-[box-shadow] duration-700 ease-out ${
+                            recentlyAddedEntryIds.has(entry.id)
+                              ? 'shadow-[inset_3px_0_0_0_var(--accent)]'
+                              : ''
+                          }`}
+                        >
                           <div className="text-[14px] font-medium text-[var(--text-primary)] tabular-nums">
                             {formatDisplayDate(entry.date, settings.dateFormat)}
                           </div>
@@ -916,7 +1094,15 @@ export function TrackerView({
                   onClick={() => {
                     const id = activeRowEntry.id;
                     setRowMenu(null);
-                    void deleteEntry(id);
+                    setExitingEntryIds((prev) => new Set(prev).add(id));
+                    window.setTimeout(() => {
+                      void deleteEntry(id);
+                      setExitingEntryIds((prev) => {
+                        const next = new Set(prev);
+                        next.delete(id);
+                        return next;
+                      });
+                    }, 200);
                   }}
                   className="flex min-h-[38px] w-full items-center gap-2 rounded-lg px-2.5 py-2 text-[var(--danger)] hover:bg-[var(--bg-hover)]"
                 >

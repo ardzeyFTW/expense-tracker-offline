@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
@@ -18,6 +18,22 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [invalidField, setInvalidField] = useState<'email' | 'password' | null>(null);
+  const [shakeTick, setShakeTick] = useState(0);
+  const emailRef = useRef<HTMLInputElement | null>(null);
+  const passwordRef = useRef<HTMLInputElement | null>(null);
+  const invalidTimerRef = useRef<number | null>(null);
+
+  const triggerFieldError = (field: 'email' | 'password') => {
+    setInvalidField(field);
+    setShakeTick((t) => t + 1);
+    (field === 'email' ? emailRef : passwordRef).current?.focus();
+    if (invalidTimerRef.current) window.clearTimeout(invalidTimerRef.current);
+    invalidTimerRef.current = window.setTimeout(() => {
+      setInvalidField(null);
+      invalidTimerRef.current = null;
+    }, 950);
+  };
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -152,8 +168,26 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-3">
+          <form
+            onSubmit={(e) => {
+              if (!email.trim()) {
+                e.preventDefault();
+                triggerFieldError('email');
+                return;
+              }
+              if (!password || (mode === 'signup' && password.length < 6)) {
+                e.preventDefault();
+                triggerFieldError('password');
+                return;
+              }
+              void handleSubmit(e);
+            }}
+            noValidate
+            className="space-y-3"
+          >
             <input
+              key={invalidField === 'email' ? `em-${shakeTick}` : 'em'}
+              ref={emailRef}
               type="email"
               autoComplete="email"
               placeholder="Email address"
@@ -162,10 +196,15 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
                 setEmail(e.target.value);
                 if (authError) clearAuthError();
               }}
-              className="hig-input h-10 w-full px-3 text-[13px]"
-              required
+              className={`hig-input h-10 w-full px-3 text-[13px] transition-[border-color,background-color,box-shadow] duration-500 ease-out ${
+                invalidField === 'email'
+                  ? 'hig-shake !border-[var(--danger)] !bg-[var(--danger)]/10 !shadow-[0_0_0_3px_rgba(255,59,48,0.2)]'
+                  : ''
+              }`}
             />
             <input
+              key={invalidField === 'password' ? `pw-${shakeTick}` : 'pw'}
+              ref={passwordRef}
               type="password"
               autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
               placeholder={mode === 'signin' ? 'Password' : 'Password (6+ chars)'}
@@ -174,9 +213,11 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
                 setPassword(e.target.value);
                 if (authError) clearAuthError();
               }}
-              className="hig-input h-10 w-full px-3 text-[13px]"
-              required
-              minLength={6}
+              className={`hig-input h-10 w-full px-3 text-[13px] transition-[border-color,background-color,box-shadow] duration-500 ease-out ${
+                invalidField === 'password'
+                  ? 'hig-shake !border-[var(--danger)] !bg-[var(--danger)]/10 !shadow-[0_0_0_3px_rgba(255,59,48,0.2)]'
+                  : ''
+              }`}
             />
             <button
               type="submit"

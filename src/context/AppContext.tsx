@@ -22,6 +22,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import {
   DEFAULT_SETTINGS,
   TRACKER_COLOR_PALETTE,
+  type DeletedTrackerRecord,
   type ExpenseEntry,
   type Folder,
   type Tracker,
@@ -45,10 +46,18 @@ const LS_KEYS = {
   folders: 'expense-tracker:folders',
   trackers: 'expense-tracker:trackers',
   entries: 'expense-tracker:entries',
+  deletedTrackers: 'expense-tracker:deleted-trackers',
   settings: 'expense-tracker:settings',
   initialized: 'expense-tracker:initialized',
   migratedV2: 'expense-tracker:migrated-v2',
 };
+
+const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+function pruneExpiredTrash(records: DeletedTrackerRecord[]): DeletedTrackerRecord[] {
+  const now = Date.now();
+  return records.filter((r) => r && r.tracker && r.expiresAt > now);
+}
 
 function readLS<T>(key: string, fallback: T): T {
   try {
@@ -198,6 +207,8 @@ interface AppContextValue {
   folders: Folder[];
   trackers: Tracker[];
   entries: ExpenseEntry[];
+  recentlyAddedEntryIds: Set<string>;
+  deletedTrackers: DeletedTrackerRecord[];
   settings: UserSettings;
   toast: ToastMessage | null;
   showToast: (message: string, options?: { undoLabel?: string; onUndo?: () => void }) => void;
@@ -225,6 +236,9 @@ interface AppContextValue {
     patch: Partial<Pick<Tracker, 'name' | 'folderId' | 'type' | 'color' | 'sortOrder'>>
   ) => Promise<void>;
   deleteTracker: (id: string) => Promise<void>;
+  restoreDeletedTracker: (trackerId: string) => Promise<void>;
+  permanentlyDeleteTracker: (trackerId: string) => void;
+  emptyDeletedTrackers: () => void;
   addEntry: (input: {
     trackerId: string;
     date: string;
@@ -260,6 +274,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [folders, setFolders] = useState<Folder[]>(initialLocal.folders);
   const [trackers, setTrackers] = useState<Tracker[]>(initialLocal.trackers);
   const [entries, setEntries] = useState<ExpenseEntry[]>(initialLocal.entries);
+  const [recentlyAddedEntryIds, setRecentlyAddedEntryIds] = useState<Set<string>>(() => new Set());
+  const markEntryRecentlyAdded = useCallback((id: string) => {
+    setRecentlyAddedEntryIds((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+    window.setTimeout(() => {
+      setRecentlyAddedEntryIds((prev) => {
+        if (!prev.has(id)) return prev;
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }, 1400);
+  }, []);
+  const [deletedTrackers, setDeletedTrackers] = useState<DeletedTrackerRecord[]>(() => {
+    const raw = readLS<DeletedTrackerRecord[]>(LS_KEYS.deletedTrackers, []);
+    const pruned = pruneExpiredTrash(raw);
+    if (pruned.length !== raw.length) {
+      writeLS(LS_KEYS.deletedTrackers, pruned);
+    }
+    return pruned;
+  });
   const [settings, setSettings] = useState<UserSettings>(initialLocal.settings);
 
   const [syncMeta, setSyncMeta] = useState<SyncMeta>(initialSyncMeta);
@@ -273,6 +311,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const foldersRef = useRef(folders);
   const trackersRef = useRef(trackers);
   const entriesRef = useRef(entries);
+  const deletedTrackersRef = useRef(deletedTrackers);
   const settingsRef = useRef(settings);
   const syncMetaRef = useRef(syncMeta);
   const flushingRef = useRef(false);
@@ -281,6 +320,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   foldersRef.current = folders;
   trackersRef.current = trackers;
   entriesRef.current = entries;
+  deletedTrackersRef.current = deletedTrackers;
   settingsRef.current = settings;
   syncMetaRef.current = syncMeta;
 
@@ -892,14 +932,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const addFolder = useCallback(
     async (input: { name: string; color: string }): Promise<Folder> => {
       const now = Date.now();
+      const minSort = foldersRef.current.reduce((m, f) => Math.min(m, f.sortOrder), 0);
       const folder: Folder = {
         id: generateId(),
         name: input.name.trim(),
         color: input.color,
-        sortOrder: foldersRef.current.length,
+        sortOrder: foldersRef.current.length === 0 ? 0 : minSort - 1,
         createdAt: now,
       };
-      const next = [...foldersRef.current, folder];
+      const next = [folder, ...foldersRef.current];
       foldersRef.current = next;
       writeLS(LS_KEYS.folders, next);
       setFolders(next);
@@ -948,7 +989,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (isCloudMode && navigator.onLine) void syncNow();
 
       if (removedFolder) {
-        showToast(`Folder "${removedFolder.name}" removed. Trackers kept at top level.`);
+        const affectedIds = new Set(affected.map((t) => t.id));
+        showToast(`Folder "${removedFolder.name}" removed.`, {
+          undoLabel: 'Undo',
+          onUndo: () => {
+            const restoreTs = Date.now();
+            const restoredFolder: Folder = { ...removedFolder };
+            const nextF = foldersRef.current.some((f) => f.id === restoredFolder.id)
+              ? foldersRef.current
+              : [...foldersRef.current, restoredFolder];
+            const nextT = trackersRef.current.map((t) =>
+              affectedIds.has(t.id) ? { ...t, folderId: restoredFolder.id } : t,
+            );
+            foldersRef.current = nextF;
+            trackersRef.current = nextT;
+            writeLS(LS_KEYS.folders, nextF);
+            writeLS(LS_KEYS.trackers, nextT);
+            setFolders(nextF);
+            setTrackers(nextT);
+            queueLocalChange('folders', restoredFolder.id, 'upsert', restoreTs);
+            for (const tid of affectedIds) {
+              queueLocalChange('trackers', tid, 'upsert', restoreTs);
+            }
+            if (isCloudMode && navigator.onLine) void syncNow();
+          },
+        });
       }
     },
     [isCloudMode, queueLocalChange, showToast, syncNow]
@@ -963,16 +1028,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }): Promise<Tracker> => {
       const now = Date.now();
       const siblings = trackersRef.current.filter((t) => t.folderId === input.folderId);
+      const minSort = siblings.reduce((m, t) => Math.min(m, t.sortOrder), 0);
       const tracker: Tracker = {
         id: generateId(),
         name: input.name.trim(),
         folderId: input.folderId,
         type: input.type,
         color: input.color,
-        sortOrder: siblings.length,
+        sortOrder: siblings.length === 0 ? 0 : minSort - 1,
         createdAt: now,
       };
-      const next = [...trackersRef.current, tracker];
+      const next = [tracker, ...trackersRef.current];
       trackersRef.current = next;
       writeLS(LS_KEYS.trackers, next);
       setTrackers(next);
@@ -999,6 +1065,73 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [isCloudMode, queueLocalChange, syncNow]
   );
 
+  const restoreDeletedTracker = useCallback(
+    async (trackerId: string) => {
+      const currentTrash = pruneExpiredTrash(deletedTrackersRef.current);
+      const record = currentTrash.find((r) => r.tracker.id === trackerId);
+      if (!record) return;
+
+      const now = Date.now();
+      const folderExists =
+        record.tracker.folderId &&
+        foldersRef.current.some((f) => f.id === record.tracker.folderId);
+      const restoredTracker: Tracker = {
+        ...record.tracker,
+        folderId: folderExists ? record.tracker.folderId : null,
+      };
+      const restoredEntries: ExpenseEntry[] = record.entries.map((e) => ({
+        ...e,
+        updatedAt: now,
+      }));
+
+      const nextTrackers = trackersRef.current.some((t) => t.id === restoredTracker.id)
+        ? trackersRef.current
+        : [...trackersRef.current, restoredTracker];
+      const existingEntryIds = new Set(entriesRef.current.map((e) => e.id));
+      const nextEntries = [
+        ...entriesRef.current,
+        ...restoredEntries.filter((e) => !existingEntryIds.has(e.id)),
+      ];
+      const nextTrash = currentTrash.filter((r) => r.tracker.id !== trackerId);
+
+      trackersRef.current = nextTrackers;
+      entriesRef.current = nextEntries;
+      deletedTrackersRef.current = nextTrash;
+      writeLS(LS_KEYS.trackers, nextTrackers);
+      writeLS(LS_KEYS.entries, nextEntries);
+      writeLS(LS_KEYS.deletedTrackers, nextTrash);
+      setTrackers(nextTrackers);
+      setEntries(nextEntries);
+      setDeletedTrackers(nextTrash);
+
+      queueLocalChange('trackers', restoredTracker.id, 'upsert', now);
+      for (const e of restoredEntries) {
+        queueLocalChange('entries', e.id, 'upsert', now);
+      }
+      if (isCloudMode && navigator.onLine) void syncNow();
+      showToast(`Restored "${restoredTracker.name}"`);
+    },
+    [isCloudMode, queueLocalChange, showToast, syncNow]
+  );
+
+  const permanentlyDeleteTracker = useCallback(
+    (trackerId: string) => {
+      const nextTrash = deletedTrackersRef.current.filter((r) => r.tracker.id !== trackerId);
+      deletedTrackersRef.current = nextTrash;
+      writeLS(LS_KEYS.deletedTrackers, nextTrash);
+      setDeletedTrackers(nextTrash);
+      showToast('Tracker permanently deleted');
+    },
+    [showToast]
+  );
+
+  const emptyDeletedTrackers = useCallback(() => {
+    deletedTrackersRef.current = [];
+    writeLS(LS_KEYS.deletedTrackers, []);
+    setDeletedTrackers([]);
+    showToast('Recently Deleted emptied');
+  }, [showToast]);
+
   const deleteTracker = useCallback(
     async (id: string) => {
       const now = Date.now();
@@ -1014,6 +1147,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setEntries(nextEntries);
       setTrackers(nextTrackers);
 
+      if (removed) {
+        const trashRecord: DeletedTrackerRecord = {
+          tracker: removed,
+          entries: affectedEntries,
+          deletedAt: now,
+          expiresAt: now + TRASH_RETENTION_MS,
+        };
+        const nextTrash = [
+          trashRecord,
+          ...pruneExpiredTrash(deletedTrackersRef.current).filter(
+            (r) => r.tracker.id !== removed.id,
+          ),
+        ];
+        deletedTrackersRef.current = nextTrash;
+        writeLS(LS_KEYS.deletedTrackers, nextTrash);
+        setDeletedTrackers(nextTrash);
+      }
+
       for (const e of affectedEntries) {
         queueLocalChange('entries', e.id, 'delete', now);
       }
@@ -1021,10 +1172,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       if (isCloudMode && navigator.onLine) void syncNow();
       if (removed) {
-        showToast(`Deleted "${removed.name}"`);
+        showToast(`Moved "${removed.name}" to Recently Deleted (30 days)`, {
+          undoLabel: 'Undo',
+          onUndo: () => {
+            void restoreDeletedTracker(removed.id);
+          },
+        });
       }
     },
-    [isCloudMode, queueLocalChange, showToast, syncNow]
+    [isCloudMode, queueLocalChange, restoreDeletedTracker, showToast, syncNow]
   );
 
   const addEntry = useCallback(
@@ -1051,11 +1207,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       entriesRef.current = next;
       writeLS(LS_KEYS.entries, next);
       setEntries(next);
+      markEntryRecentlyAdded(entry.id);
       queueLocalChange('entries', entry.id, 'upsert', now);
       if (isCloudMode && navigator.onLine) void syncNow();
       return entry;
     },
-    [isCloudMode, queueLocalChange, syncNow]
+    [isCloudMode, markEntryRecentlyAdded, queueLocalChange, syncNow]
   );
 
   const updateEntry = useCallback(
@@ -1108,12 +1265,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           entriesRef.current = restoredList;
           writeLS(LS_KEYS.entries, restoredList);
           setEntries(restoredList);
+          markEntryRecentlyAdded(restored.id);
           queueLocalChange('entries', restored.id, 'upsert', restoreTs);
           if (isCloudMode && navigator.onLine) void syncNow();
         },
       });
     },
-    [isCloudMode, queueLocalChange, showToast, syncNow]
+    [isCloudMode, markEntryRecentlyAdded, queueLocalChange, showToast, syncNow]
   );
 
   const duplicateEntry = useCallback(
@@ -1213,6 +1371,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       folders,
       trackers,
       entries,
+      recentlyAddedEntryIds,
+      deletedTrackers,
       settings,
       toast,
       showToast,
@@ -1230,6 +1390,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addTracker,
       updateTracker,
       deleteTracker,
+      restoreDeletedTracker,
+      permanentlyDeleteTracker,
+      emptyDeletedTrackers,
       addEntry,
       updateEntry,
       deleteEntry,
@@ -1252,6 +1415,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       folders,
       trackers,
       entries,
+      recentlyAddedEntryIds,
+      deletedTrackers,
       settings,
       toast,
       showToast,
@@ -1269,6 +1434,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addTracker,
       updateTracker,
       deleteTracker,
+      restoreDeletedTracker,
+      permanentlyDeleteTracker,
+      emptyDeletedTrackers,
       addEntry,
       updateEntry,
       deleteEntry,

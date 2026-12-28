@@ -14,7 +14,8 @@ import {
   getMonthKey,
   getTodayISO,
 } from '../../lib/format';
-import type { ExpenseEntry } from '../../types';
+import { getSmartNoteSuggestions } from '../../lib/noteSuggestions';
+import { TRACKER_COLOR_PALETTE, type ExpenseEntry } from '../../types';
 import { DatePicker } from '../ui/DatePicker';
 import { SelectDropdown } from '../ui/SelectDropdown';
 
@@ -27,7 +28,7 @@ interface EntryInspectorSheetProps {
 }
 
 const KEY_BASE =
-  'flex h-12 select-none items-center justify-center rounded-xl text-[17px] font-medium tabular-nums hig-transition active:scale-[0.96] border border-[var(--border-hairline)]';
+  'flex min-h-[44px] h-full select-none items-center justify-center rounded-xl text-[17px] font-medium tabular-nums hig-transition active:scale-[0.96] border border-[var(--border-hairline)]';
 
 export function EntryInspectorSheet({
   isOpen,
@@ -36,16 +37,33 @@ export function EntryInspectorSheet({
   defaultDate,
   onClose,
 }: EntryInspectorSheetProps) {
-  const { trackers, settings, addEntry, updateEntry, deleteEntry, showToast } = useApp();
+  const { trackers, entries, settings, addTracker, addEntry, updateEntry, deleteEntry, showToast } = useApp();
 
   const [trackerId, setTrackerId] = useState('');
+  const [addingTracker, setAddingTracker] = useState(false);
+  const [newTrackerName, setNewTrackerName] = useState('');
   const [date, setDate] = useState(getTodayISO());
   const [time, setTime] = useState(getCurrentTimeHHMM());
   const [expression, setExpression] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [invalidField, setInvalidField] = useState<'amount' | 'tracker' | null>(null);
+  const [shakeTick, setShakeTick] = useState(0);
+  const invalidTimerRef = useRef<number | null>(null);
   const [showUnsavedPrompt, setShowUnsavedPrompt] = useState(false);
+
+  const triggerFieldError = (field: 'amount' | 'tracker') => {
+    setInvalidField(field);
+    setShakeTick((t) => t + 1);
+    if (invalidTimerRef.current) window.clearTimeout(invalidTimerRef.current);
+    invalidTimerRef.current = window.setTimeout(() => {
+      setInvalidField(null);
+      invalidTimerRef.current = null;
+    }, 950);
+  };
   const finalAmountRef = useRef<HTMLInputElement | null>(null);
+  const notesRef = useRef<HTMLTextAreaElement | null>(null);
+  const autoRouteActiveRef = useRef<boolean>(false);
 
   const [initialState, setInitialState] = useState<{
     trackerId: string;
@@ -93,7 +111,11 @@ export function EntryInspectorSheet({
       setInitialState(next);
     }
     setError(null);
+    setInvalidField(null);
     setShowUnsavedPrompt(false);
+    setAddingTracker(false);
+    setNewTrackerName('');
+    autoRouteActiveRef.current = !entry;
     // Intentionally omit `trackers` so real-time sync updates never reset the user's open form
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [defaultDate, defaultTrackerId, entry?.id, isOpen]);
@@ -133,7 +155,10 @@ export function EntryInspectorSheet({
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (showUnsavedPrompt) {
+        if (addingTracker) {
+          setAddingTracker(false);
+          setNewTrackerName('');
+        } else if (showUnsavedPrompt) {
           setShowUnsavedPrompt(false);
         } else if (isDirty) {
           setShowUnsavedPrompt(true);
@@ -144,10 +169,25 @@ export function EntryInspectorSheet({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isDirty, isOpen, onClose, showUnsavedPrompt]);
+  }, [addingTracker, isDirty, isOpen, onClose, showUnsavedPrompt]);
 
   const evalResult = useMemo(() => evaluateExpression(expression), [expression]);
   const isPlainNumeric = /^\d*\.?\d*$/.test(expression);
+
+  const noteSuggestions = useMemo(
+    () =>
+      getSmartNoteSuggestions({
+        entries,
+        trackers,
+        trackerId,
+        dateISO: date,
+        timeHHMM: time,
+        amount: evalResult.value,
+        query: notes,
+        limit: 5,
+      }),
+    [date, entries, evalResult.value, notes, time, trackerId, trackers],
+  );
 
   if (!isOpen) return null;
 
@@ -199,15 +239,12 @@ export function EntryInspectorSheet({
 
   const saveEntry = async (): Promise<boolean> => {
     if (!trackerId) {
-      setError('Select or create a tracker first.');
+      triggerFieldError('tracker');
       return false;
     }
-    if (evalResult.error) {
-      setError(evalResult.error);
-      return false;
-    }
-    if (evalResult.value === null || evalResult.value <= 0) {
-      setError('Enter an amount greater than 0.');
+    if (evalResult.error || evalResult.value === null || evalResult.value <= 0) {
+      triggerFieldError('amount');
+      finalAmountRef.current?.focus();
       return false;
     }
 
@@ -240,6 +277,21 @@ export function EntryInspectorSheet({
     return true;
   };
 
+  const handleCreateInlineTracker = async () => {
+    const trimmed = newTrackerName.trim();
+    if (!trimmed) return;
+    const created = await addTracker({
+      name: trimmed,
+      folderId: null,
+      type: settings.customTags?.[0] || 'Expense',
+      color: TRACKER_COLOR_PALETTE[trackers.length % TRACKER_COLOR_PALETTE.length],
+    });
+    setTrackerId(created.id);
+    setNewTrackerName('');
+    setAddingTracker(false);
+    if (error) setError(null);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     await saveEntry();
@@ -253,7 +305,7 @@ export function EntryInspectorSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="entry-modal-title"
@@ -266,7 +318,7 @@ export function EntryInspectorSheet({
 
       <form
         onSubmit={handleSubmit}
-        className="hig-animate-scale elevated-popover relative z-10 flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl"
+        className="hig-animate-scale elevated-popover relative z-10 flex max-h-[94dvh] sm:max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl"
       >
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-hairline)] px-5 py-3.5 sm:px-6">
@@ -303,7 +355,18 @@ export function EntryInspectorSheet({
             }`}
           >
             {/* Expression + Live Total Display */}
-            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-3">
+            <div
+              onClick={(e) => {
+                if ((e.target as HTMLElement).id === 'calc-expression') return;
+                autoRouteActiveRef.current = false;
+                const el = finalAmountRef.current;
+                if (!el) return;
+                el.focus();
+                const len = el.value.length;
+                el.setSelectionRange(len, len);
+              }}
+              className="cursor-text rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-3 hig-transition hover:border-[var(--border-strong)]"
+            >
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="calc-expression"
@@ -342,7 +405,7 @@ export function EntryInspectorSheet({
             </div>
 
             {/* Standard Calculator Keypad */}
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid flex-1 grid-cols-4 grid-rows-5 gap-2">
               <button
                 type="button"
                 onClick={handleClear}
@@ -458,11 +521,11 @@ export function EntryInspectorSheet({
 
           {/* Entry Details Column */}
           <div
-            className={`flex flex-col justify-between p-4 sm:p-5 space-y-4 ${
+            className={`flex min-w-0 flex-col justify-between p-4 sm:p-5 space-y-4 ${
               settings.calculatorSide === 'right' ? 'md:order-1' : 'md:order-2'
             }`}
           >
-            <div className="space-y-3.5">
+            <div className="min-w-0 space-y-3.5">
               <div>
                 <label
                   htmlFor="final-amount"
@@ -470,7 +533,14 @@ export function EntryInspectorSheet({
                 >
                   Final Amount
                 </label>
-                <div className="hig-input flex h-11 items-center gap-2 px-3.5 focus-within:border-[var(--accent)] focus-within:shadow-[0_0_0_3px_var(--accent-soft)]">
+                <div
+                  key={invalidField === 'amount' ? `amt-${shakeTick}` : 'amt'}
+                  className={`hig-input flex h-11 items-center gap-2 px-3.5 transition-[border-color,background-color,box-shadow] duration-500 ease-out focus-within:border-[var(--accent)] focus-within:shadow-[0_0_0_3px_var(--accent-soft)] ${
+                    invalidField === 'amount'
+                      ? 'hig-shake !border-[var(--danger)] !bg-[var(--danger)]/10 !shadow-[0_0_0_3px_rgba(255,59,48,0.2)]'
+                      : ''
+                  }`}
+                >
                   <span className="text-[16px] font-semibold text-[var(--text-tertiary)]">
                     {getCurrencySymbol(settings.currency)}
                   </span>
@@ -487,6 +557,33 @@ export function EntryInspectorSheet({
                         ? formatNumericResult(evalResult.value)
                         : ''
                     }
+                    onPointerDown={() => {
+                      autoRouteActiveRef.current = false;
+                    }}
+                    onKeyDown={(e) => {
+                      if (
+                        autoRouteActiveRef.current &&
+                        !expression &&
+                        !e.ctrlKey &&
+                        !e.metaKey &&
+                        !e.altKey &&
+                        e.key.length === 1 &&
+                        /[a-zA-Z]/.test(e.key)
+                      ) {
+                        e.preventDefault();
+                        autoRouteActiveRef.current = false;
+                        setNotes((prev) => prev + e.key);
+                        window.requestAnimationFrame(() => {
+                          const el = notesRef.current;
+                          if (!el) return;
+                          el.focus();
+                          const len = el.value.length;
+                          el.setSelectionRange(len, len);
+                        });
+                      } else if (e.key.length === 1 && /[0-9.]/.test(e.key)) {
+                        autoRouteActiveRef.current = false;
+                      }
+                    }}
                     onChange={(e) => {
                       const raw = e.target.value.replace(/[^0-9.]/g, '');
                       const firstDot = raw.indexOf('.');
@@ -502,7 +599,10 @@ export function EntryInspectorSheet({
                 </div>
               </div>
 
-              <div>
+              <div
+                key={invalidField === 'tracker' ? `trk-${shakeTick}` : 'trk'}
+                className={invalidField === 'tracker' ? 'hig-shake' : ''}
+              >
                 <span className="mb-1.5 block text-[13px] font-medium text-[var(--text-secondary)]">
                   Tracker
                 </span>
@@ -512,8 +612,54 @@ export function EntryInspectorSheet({
                   options={trackers.map((t) => ({ value: t.id, label: t.name }))}
                   onChange={setTrackerId}
                   fullWidth
-                  buttonClassName="text-[14px] py-2.5"
+                  buttonClassName={`text-[14px] py-2.5 transition-[border-color,background-color] duration-500 ease-out ${
+                    invalidField === 'tracker'
+                      ? '!border-[var(--danger)] !bg-[var(--danger)]/10'
+                      : ''
+                  }`}
+                  footerAction={{
+                    label: 'New Tracker',
+                    onClick: () => setAddingTracker(true),
+                  }}
                 />
+                {addingTracker && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={newTrackerName}
+                      onChange={(e) => setNewTrackerName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void handleCreateInlineTracker();
+                        }
+                      }}
+                      placeholder="New tracker name"
+                      maxLength={60}
+                      autoFocus
+                      className="hig-input h-9 flex-1 px-3 text-[13px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleCreateInlineTracker()}
+                      disabled={!newTrackerName.trim()}
+                      className="h-9 shrink-0 rounded-[10px] bg-[var(--accent)] px-3 text-[13px] font-medium text-white hig-transition hover:bg-[var(--accent-hover)] disabled:opacity-45"
+                    >
+                      Add
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddingTracker(false);
+                        setNewTrackerName('');
+                      }}
+                      aria-label="Cancel new tracker"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                    >
+                      <X className="h-4 w-4" strokeWidth={1.75} />
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className={`grid gap-3 ${settings.showTime ? 'grid-cols-2' : 'grid-cols-1'}`}>
@@ -553,7 +699,6 @@ export function EntryInspectorSheet({
                       value={time}
                       onChange={(e) => setTime(e.target.value)}
                       className="hig-input h-10 w-full px-3 text-[14px] tabular-nums"
-                      required
                     />
                   </div>
                 )}
@@ -567,19 +712,52 @@ export function EntryInspectorSheet({
                   Notes (optional)
                 </label>
                 <textarea
+                  ref={notesRef}
                   id="inspector-notes"
                   rows={3}
                   maxLength={1000}
                   placeholder="Add description, recipient, or reference…"
                   value={notes}
+                  onPointerDown={() => {
+                    autoRouteActiveRef.current = false;
+                  }}
                   onChange={(e) => setNotes(e.target.value)}
                   className="hig-input w-full resize-none px-3.5 py-2.5 text-[14px]"
                 />
+                <div
+                  style={
+                    noteSuggestions.length > 0
+                      ? {
+                          maskImage: 'linear-gradient(to right, black 84%, transparent 100%)',
+                          WebkitMaskImage:
+                            'linear-gradient(to right, black 84%, transparent 100%)',
+                        }
+                      : undefined
+                  }
+                  className="mt-2 flex h-7 items-center gap-1.5 overflow-x-auto pr-6 no-scrollbar"
+                >
+                  {noteSuggestions.map((suggestion) => {
+                    const displayLabel =
+                      suggestion.length > 18
+                        ? `${suggestion.slice(0, 17).trimEnd()}…`
+                        : suggestion;
+                    return (
+                      <button
+                        key={suggestion}
+                        type="button"
+                        title={suggestion}
+                        onClick={() => {
+                          setNotes(suggestion);
+                          notesRef.current?.focus();
+                        }}
+                        className="shrink-0 whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[12px] text-[var(--text-secondary)] hig-transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] active:scale-[0.97]"
+                      >
+                        {displayLabel}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-
-              {error && (
-                <p className="text-[13px] font-medium text-[var(--danger)]">{error}</p>
-              )}
             </div>
 
             <div className="grid grid-cols-2 gap-2 border-t border-[var(--border-hairline)] pt-4">

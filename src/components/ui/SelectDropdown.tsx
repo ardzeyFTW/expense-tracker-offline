@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Plus } from 'lucide-react';
 
 export interface SelectOption {
   value: string;
@@ -16,6 +16,10 @@ interface SelectDropdownProps {
   buttonClassName?: string;
   fullWidth?: boolean;
   matchTriggerWidth?: boolean;
+  footerAction?: {
+    label: string;
+    onClick: () => void;
+  };
 }
 
 export function SelectDropdown({
@@ -27,6 +31,7 @@ export function SelectDropdown({
   buttonClassName = '',
   fullWidth = false,
   matchTriggerWidth = false,
+  footerAction,
 }: SelectDropdownProps) {
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number; minWidth: number }>({
@@ -58,7 +63,10 @@ export function SelectDropdown({
     }
     const rect = e.currentTarget.getBoundingClientRect();
     const minWidth = matchTriggerWidth ? rect.width : Math.max(rect.width, 180);
-    const estimatedHeight = Math.min(options.length * 40 + 16, 268);
+    const estimatedHeight = Math.min(
+      options.length * 40 + 16 + (footerAction ? 44 : 0),
+      268
+    );
     const left = Math.max(8, Math.min(rect.left, window.innerWidth - minWidth - 8));
     const fitsBelow = rect.bottom + estimatedHeight + 10 <= window.innerHeight;
     const top = fitsBelow
@@ -132,6 +140,21 @@ export function SelectDropdown({
                   </button>
                 );
               })}
+              {footerAction && (
+                <div className="mt-1 border-t border-[var(--border-hairline)] pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpen(false);
+                      footerAction.onClick();
+                    }}
+                    className="flex min-h-[38px] w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[14px] font-medium text-[var(--accent)] hig-transition hover:bg-[var(--bg-hover)]"
+                  >
+                    <Plus className="h-4 w-4 shrink-0" strokeWidth={2} />
+                    <span className="truncate">{footerAction.label}</span>
+                  </button>
+                </div>
+              )}
             </div>
           </>,
           document.body
