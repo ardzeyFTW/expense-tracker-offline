@@ -8,10 +8,12 @@
 
 ## Branch Strategy
 
-| Branch | Purpose | App ID | Network / Cloud / OTA |
-|---|---|---|---|
-| `main` *(primary)* | Personal Tab A9+ build | `com.expensetracker.tablet` | Offline-first + Firebase Firestore sync + Google Sign-In (`tab-expenses-2026`) + wireless OTA via `updates.zeylabs.dev` & `tab-expenses-2026.web.app/releases/version.json` |
-| `public-offline` *(fork of `main`)* | Public downloadable edition | `com.expensetracker.offline` | **100% offline / air-gapped.** Zero `INTERNET` / `REQUEST_INSTALL_PACKAGES` permissions, no Firebase SDK, no Google Sign-In, no OTA updater. Pure `localStorage` + Export/Import JSON backup. |
+| Branch | Remote | Purpose | App ID | Network / Cloud / OTA |
+|---|---|---|---|---|
+| `main` *(primary)* | `origin` → **Forgejo (private)** `ssh://git@192.168.1.103:222/ardzey/expense-tracker.git` (Tailscale: `100.124.80.41:222`) | Personal Tab A9+ build | `com.expensetracker.tablet` | Offline-first + Firebase Firestore sync + Google Sign-In (`tab-expenses-2026`) + wireless OTA via `updates.zeylabs.dev` & `tab-expenses-2026.web.app/releases/version.json` |
+| `public-offline` *(fork of `main`)* | `public` → **GitHub (public)** `https://github.com/ardzeyFTW/expense-tracker-offline.git` | Public downloadable edition | `com.expensetracker.offline` | **100% offline / air-gapped.** Zero `INTERNET` / `REQUEST_INSTALL_PACKAGES` permissions, no Firebase SDK, no Google Sign-In, no OTA updater. Pure `localStorage` + Export/Import JSON backup. |
+
+> **Never push `main` to `public` (GitHub).** `public` is strictly for `public-offline`. Push `main` to `origin` (Forgejo on `natnatserver`).
 
 ### Syncing UI/feature changes from `main` → `public-offline`
 When you build a new UI feature or fix on `main` and want it in the public offline edition:

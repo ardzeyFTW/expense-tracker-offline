@@ -391,17 +391,6 @@ export function AnalyticsCharts({
   // Active month reference for Breakdown donut range
   const activeMonth = breakdownAnchorMonth;
 
-  const breakdownSubtitle = useMemo(() => {
-    if (breakdownRange === 'month') return formatMonthLabel(activeMonth);
-    if (breakdownRange === '3m') {
-      return `${formatMonthLabel(shiftMonthKey(activeMonth, -2))} – ${formatMonthLabel(activeMonth)}`;
-    }
-    if (breakdownRange === 'year') {
-      return `Jan – Dec ${activeMonth.slice(0, 4)}`;
-    }
-    return 'All recorded months';
-  }, [activeMonth, breakdownRange]);
-
   const breakdownData = useMemo(() => {
     const lastThreeMonths = new Set([
       shiftMonthKey(activeMonth, -2),
@@ -588,7 +577,9 @@ export function AnalyticsCharts({
                   fill="var(--accent)"
                   radius={[8, 8, 2, 2]}
                   maxBarSize={42}
-                  isAnimationActive={false}
+                  isAnimationActive={true}
+                  animationDuration={380}
+                  animationEasing="ease-out"
                 />
               </BarChart>
             </div>
@@ -608,9 +599,6 @@ export function AnalyticsCharts({
               <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
                 Breakdown by Tracker
               </h2>
-              <p className="truncate text-[12px] text-[var(--text-secondary)] tabular-nums">
-                {breakdownRange === 'all' ? breakdownSubtitle : `${breakdownSubtitle} · Swipe to browse`}
-              </p>
             </div>
             <SelectDropdown
               ariaLabel="Breakdown range"
@@ -654,7 +642,9 @@ export function AnalyticsCharts({
                       outerRadius={72}
                       paddingAngle={2}
                       stroke="none"
-                      isAnimationActive={false}
+                      isAnimationActive={true}
+                      animationDuration={380}
+                      animationEasing="ease-out"
                     >
                       {breakdownData.map((entry) => (
                         <Cell key={entry.trackerId} fill={entry.color} />
@@ -834,7 +824,9 @@ export function AnalyticsCharts({
                     fill="url(#trendAccentFill)"
                     dot={{ r: 3.5, fill: 'var(--accent)', strokeWidth: 0 }}
                     activeDot={{ r: 5, fill: 'var(--accent)' }}
-                    isAnimationActive={false}
+                    isAnimationActive={true}
+                    animationDuration={380}
+                    animationEasing="ease-out"
                   />
                 </AreaChart>
               </div>
@@ -891,7 +883,9 @@ export function AnalyticsCharts({
                     fill="url(#trendDailyFill)"
                     dot={{ r: 3.5, fill: 'var(--accent)', strokeWidth: 0 }}
                     activeDot={{ r: 5, fill: 'var(--accent)' }}
-                    isAnimationActive={false}
+                    isAnimationActive={true}
+                    animationDuration={380}
+                    animationEasing="ease-out"
                   />
                 </AreaChart>
               </ResponsiveContainer>

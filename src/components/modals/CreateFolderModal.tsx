@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { TRACKER_COLOR_PALETTE, type Folder } from '../../types';
@@ -17,6 +17,21 @@ export function CreateFolderModal({
   const { addFolder, updateFolder } = useApp();
   const [name, setName] = useState('');
   const [color, setColor] = useState(TRACKER_COLOR_PALETTE[2]);
+  const [invalidName, setInvalidName] = useState(false);
+  const [shakeTick, setShakeTick] = useState(0);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const invalidTimerRef = useRef<number | null>(null);
+
+  const triggerNameError = () => {
+    setInvalidName(true);
+    setShakeTick((t) => t + 1);
+    nameInputRef.current?.focus();
+    if (invalidTimerRef.current) window.clearTimeout(invalidTimerRef.current);
+    invalidTimerRef.current = window.setTimeout(() => {
+      setInvalidName(false);
+      invalidTimerRef.current = null;
+    }, 950);
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -43,7 +58,10 @@ export function CreateFolderModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmed) {
+      triggerNameError();
+      return;
+    }
     if (editingFolder) {
       await updateFolder(editingFolder.id, { name: trimmed, color });
     } else {
@@ -74,7 +92,7 @@ export function CreateFolderModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div>
             <label
               htmlFor="folder-name"
@@ -83,15 +101,20 @@ export function CreateFolderModal({
               Folder name
             </label>
             <input
+              key={invalidName ? `fn-${shakeTick}` : 'fn'}
+              ref={nameInputRef}
               id="folder-name"
               type="text"
               maxLength={120}
               placeholder="e.g. Payroll & Staff, Household"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="hig-input w-full px-3.5 py-2.5 text-[14px]"
+              className={`hig-input w-full px-3.5 py-2.5 text-[14px] transition-[border-color,background-color,box-shadow] duration-500 ease-out ${
+                invalidName
+                  ? 'hig-shake !border-[var(--danger)] !bg-[var(--danger)]/10 !shadow-[0_0_0_3px_rgba(255,59,48,0.2)]'
+                  : ''
+              }`}
               autoFocus
-              required
             />
           </div>
 

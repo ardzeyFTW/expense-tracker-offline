@@ -75,6 +75,13 @@ export interface UserSettings {
   dashboardWidgets: DashboardWidgets;
 }
 
+export interface DeletedTrackerRecord {
+  tracker: Tracker;
+  entries: ExpenseEntry[];
+  deletedAt: number;
+  expiresAt: number;
+}
+
 export type ActiveView =
   | { kind: 'home' }
   | { kind: 'tracker'; trackerId: string }

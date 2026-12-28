@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Plus } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -29,10 +29,12 @@ export function ExpenseCalendar({
   onAddEntryForDate,
   onEditEntry,
 }: ExpenseCalendarProps) {
-  const { settings, trackers } = useApp();
+  const { settings, trackers, recentlyAddedEntryIds } = useApp();
   const todayISO = getTodayISO();
   const [selectedDate, setSelectedDate] = useState<string>(todayISO);
   const [slideDir, setSlideDir] = useState<'up' | 'down' | null>(null);
+  const calEntriesListRef = useRef<HTMLDivElement | null>(null);
+  const prevCalEntryTopsRef = useRef<Map<string, number>>(new Map());
 
   const prevMonthKey = useMemo(() => shiftMonthKey(monthKey, -1), [monthKey]);
   const nextMonthKey = useMemo(() => shiftMonthKey(monthKey, 1), [monthKey]);
@@ -146,7 +148,39 @@ export function ExpenseCalendar({
     }
   };
 
-  const selectedEntries = dayEntries.get(selectedDate) ?? [];
+  const selectedEntries = useMemo(() => {
+    const list = dayEntries.get(selectedDate) ?? [];
+    return [...list].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+  }, [dayEntries, selectedDate]);
+
+  const calOrderKey = `${selectedDate}|${selectedEntries.map((e) => e.id).join(',')}`;
+  useLayoutEffect(() => {
+    const container = calEntriesListRef.current;
+    if (!container) return;
+    const els = container.querySelectorAll<HTMLElement>('[data-cal-entry]');
+    const nextTops = new Map<string, number>();
+
+    els.forEach((el) => {
+      const id = el.dataset.calEntry!;
+      const rect = el.getBoundingClientRect();
+      if (rect.height === 0) return;
+      nextTops.set(id, rect.top);
+
+      const prevTop = prevCalEntryTopsRef.current.get(id);
+      if (prevTop !== undefined) {
+        const dy = prevTop - rect.top;
+        if (Math.abs(dy) > 1) {
+          el.style.transition = 'none';
+          el.style.transform = `translateY(${dy}px)`;
+          el.getBoundingClientRect();
+          el.style.transition = 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+          el.style.transform = 'translateY(0)';
+        }
+      }
+    });
+
+    prevCalEntryTopsRef.current = nextTops;
+  }, [calOrderKey]);
   const selectedTotal = dayTotals.get(selectedDate) ?? 0;
   const animClass =
     slideDir === 'up'
@@ -159,8 +193,8 @@ export function ExpenseCalendar({
     <section className="surface-card overflow-hidden">
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px]">
         {/* Calendar Grid */}
-        <div className="p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div className="p-3.5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 mb-4 sm:mb-5">
             <div className="overflow-hidden">
               <h2
                 key={`title-${monthKey}`}
@@ -168,9 +202,6 @@ export function ExpenseCalendar({
               >
                 {formatMonthLong(monthKey)}
               </h2>
-              <p className="text-[12px] text-[var(--text-secondary)]">
-                Tap a date to inspect entries or add one
-              </p>
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -208,7 +239,7 @@ export function ExpenseCalendar({
             </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-1.5 mb-2">
+          <div className="grid grid-cols-7 gap-1 sm:gap-1.5 mb-2">
             {WEEKDAYS.map((day) => (
               <div
                 key={day}
@@ -222,7 +253,7 @@ export function ExpenseCalendar({
           <div className="overflow-hidden">
             <div
               key={monthKey}
-              className={`grid grid-cols-7 gap-1.5 ${animClass}`}
+              className={`grid grid-cols-7 gap-1 sm:gap-1.5 ${animClass}`}
             >
               {calendarCells.map((cell) => {
                 const total = dayTotals.get(cell.dateISO) ?? 0;
@@ -251,7 +282,7 @@ export function ExpenseCalendar({
                     type="button"
                     onClick={() => handleSelectCell(cell)}
                     style={cellStyle}
-                    className={`relative flex min-h-[60px] sm:min-h-[70px] flex-col items-start justify-between rounded-[12px] p-2 text-left hig-transition active:scale-[0.98] border ${
+                    className={`relative flex min-h-[54px] sm:min-h-[70px] flex-col items-start justify-between rounded-[10px] sm:rounded-[12px] p-1.5 sm:p-2 text-left hig-transition active:scale-[0.98] border ${
                       cell.isOutsideMonth
                         ? 'opacity-45 hover:opacity-80 border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 hover:bg-[var(--bg-hover)]'
                         : isSelected
@@ -334,20 +365,37 @@ export function ExpenseCalendar({
             </p>
           </div>
 
-          <div className="py-3 space-y-2 overflow-y-auto max-h-[340px]">
+          <div className="relative">
+            <div
+              ref={calEntriesListRef}
+              style={
+                selectedEntries.length > 0
+                  ? {
+                      maskImage: 'linear-gradient(to bottom, black 82%, transparent 100%)',
+                      WebkitMaskImage: 'linear-gradient(to bottom, black 82%, transparent 100%)',
+                    }
+                  : undefined
+              }
+              className="h-[340px] pt-3 pb-7 pr-2.5 -mr-1.5 space-y-2 overflow-y-auto"
+            >
             {selectedEntries.length === 0 ? (
-              <p className="py-6 text-center text-[13px] text-[var(--text-tertiary)]">
+              <div className="flex h-full items-center justify-center text-center text-[13px] text-[var(--text-tertiary)]">
                 No entries recorded on this date.
-              </p>
+              </div>
             ) : (
               selectedEntries.map((entry) => {
                 const tracker = trackerMap.get(entry.trackerId);
                 return (
                   <button
                     key={entry.id}
+                    data-cal-entry={entry.id}
                     type="button"
                     onClick={() => onEditEntry(entry)}
-                    className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 text-left hig-transition hover:border-[var(--border-strong)] active:scale-[0.99]"
+                    className={`w-full rounded-xl border p-3 text-left transition-[background-color,border-color,box-shadow,transform] duration-700 ease-out active:scale-[0.99] ${
+                      recentlyAddedEntryIds.has(entry.id)
+                        ? 'hig-item-enter border-[var(--accent)] bg-[var(--accent-soft)] ring-1 ring-inset ring-[var(--accent)]'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
+                    }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
@@ -377,22 +425,17 @@ export function ExpenseCalendar({
                 );
               })
             )}
+            </div>
           </div>
 
           <button
             type="button"
             onClick={() => onAddEntryForDate(selectedDate)}
-            className="mt-1 flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-[10px] bg-[var(--accent)] px-4 py-2.5 text-[14px] font-medium text-white hig-transition hover:bg-[var(--accent-hover)] active:scale-[0.985]"
+            className="mt-auto flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-[10px] bg-[var(--accent)] px-4 py-2.5 text-[14px] font-medium text-white hig-transition hover:bg-[var(--accent-hover)] active:scale-[0.985]"
           >
             <Plus className="h-4 w-4" strokeWidth={2} />
             Add Entry
           </button>
-
-          <p className="mt-4 pt-3 border-t border-[var(--border-hairline)] text-[12px] text-[var(--text-tertiary)] tabular-nums">
-            {selectedEntries.length === 0
-              ? 'Tap any highlighted day on the calendar to review its entries.'
-              : `${selectedEntries.length} ${selectedEntries.length === 1 ? 'entry' : 'entries'} on this date · tap any card to edit.`}
-          </p>
         </div>
       </div>
     </section>

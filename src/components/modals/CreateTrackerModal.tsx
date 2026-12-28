@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -34,6 +34,21 @@ export function CreateTrackerModal({
 }: CreateTrackerModalProps) {
   const { folders, settings, addFolder, addTracker, updateTracker, updateSettings } = useApp();
   const [name, setName] = useState('');
+  const [invalidName, setInvalidName] = useState(false);
+  const [shakeTick, setShakeTick] = useState(0);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const invalidTimerRef = useRef<number | null>(null);
+
+  const triggerNameError = () => {
+    setInvalidName(true);
+    setShakeTick((t) => t + 1);
+    nameInputRef.current?.focus();
+    if (invalidTimerRef.current) window.clearTimeout(invalidTimerRef.current);
+    invalidTimerRef.current = window.setTimeout(() => {
+      setInvalidName(false);
+      invalidTimerRef.current = null;
+    }, 950);
+  };
   const [folderId, setFolderId] = useState<string>('none');
   const [type, setType] = useState<TrackerType>('Expense');
   const [color, setColor] = useState(TRACKER_COLOR_PALETTE[0]);
@@ -153,7 +168,10 @@ export function CreateTrackerModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmed) {
+      triggerNameError();
+      return;
+    }
     const resolvedFolderId = folderId === 'none' ? null : folderId;
     if (editingTracker) {
       await updateTracker(editingTracker.id, {
@@ -197,7 +215,7 @@ export function CreateTrackerModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {/* Tracker Name (no example clutter) */}
           <div>
             <label
@@ -207,15 +225,20 @@ export function CreateTrackerModal({
               Tracker name
             </label>
             <input
+              key={invalidName ? `tn-${shakeTick}` : 'tn'}
+              ref={nameInputRef}
               id="tracker-name"
               type="text"
               maxLength={120}
               placeholder="Tracker name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="hig-input h-10 w-full px-3.5 text-[14px]"
+              className={`hig-input h-10 w-full px-3.5 text-[14px] transition-[border-color,background-color,box-shadow] duration-500 ease-out ${
+                invalidName
+                  ? 'hig-shake !border-[var(--danger)] !bg-[var(--danger)]/10 !shadow-[0_0_0_3px_rgba(255,59,48,0.2)]'
+                  : ''
+              }`}
               autoFocus
-              required
             />
           </div>
 

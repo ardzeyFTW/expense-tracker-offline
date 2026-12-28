@@ -1,5 +1,5 @@
-import { Fragment, useRef } from 'react';
-import { Check, Download, Upload } from 'lucide-react';
+import { Fragment, useRef, useState } from 'react';
+import { Check, Download, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { formatCurrency, formatDisplayDate } from '../../lib/format';
 import {
@@ -418,13 +418,18 @@ function HomepageLayoutPreview({
 export function SettingsView() {
   const {
     settings,
+    deletedTrackers,
     updateSettings,
     updateWidgets,
+    restoreDeletedTracker,
+    permanentlyDeleteTracker,
+    emptyDeletedTrackers,
     exportBackupJson,
     importBackupJson,
     showToast,
   } = useApp();
 
+  const [exitingTrashIds, setExitingTrashIds] = useState<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleExport = () => {
@@ -870,6 +875,115 @@ export function SettingsView() {
             </button>
           </div>
         </div>
+      </section>
+      {/* Recently Deleted (30-day recovery) */}
+      <section className="surface-card p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+              Recently Deleted
+            </h2>
+            <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
+              Deleted trackers and their entries are kept for 30 days before permanent removal.
+            </p>
+          </div>
+          {deletedTrackers.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                const allIds = deletedTrackers.map((d) => d.tracker.id);
+                setExitingTrashIds(new Set(allIds));
+                window.setTimeout(() => {
+                  emptyDeletedTrackers();
+                  setExitingTrashIds(new Set());
+                }, 200);
+              }}
+              className="shrink-0 rounded-[10px] border border-[var(--border-hairline)] px-3 py-1.5 text-[12px] font-medium text-[var(--danger)] hover:bg-[var(--bg-hover)] hig-transition"
+            >
+              Empty
+            </button>
+          )}
+        </div>
+
+        {deletedTrackers.length === 0 ? (
+          <p className="text-[13px] text-[var(--text-tertiary)]">
+            No deleted trackers right now.
+          </p>
+        ) : (
+          <div className="divide-y divide-[var(--border-hairline)] rounded-xl border border-[var(--border-hairline)]">
+            {deletedTrackers.map((item) => {
+              const daysLeft = Math.max(
+                1,
+                Math.ceil((item.expiresAt - Date.now()) / (24 * 60 * 60 * 1000)),
+              );
+              return (
+                <div
+                  key={item.tracker.id}
+                  className={`flex flex-col gap-2.5 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between ${
+                    exitingTrashIds.has(item.tracker.id) ? 'hig-item-exit' : ''
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: item.tracker.color }}
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-[14px] font-medium text-[var(--text-primary)]">
+                        {item.tracker.name}
+                      </p>
+                      <p className="text-[12px] text-[var(--text-tertiary)] tabular-nums">
+                        {item.entries.length}{' '}
+                        {item.entries.length === 1 ? 'entry' : 'entries'} · Permanently deletes in{' '}
+                        {daysLeft} {daysLeft === 1 ? 'day' : 'days'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const id = item.tracker.id;
+                        setExitingTrashIds((prev) => new Set(prev).add(id));
+                        window.setTimeout(() => {
+                          void restoreDeletedTracker(id);
+                          setExitingTrashIds((prev) => {
+                            const next = new Set(prev);
+                            next.delete(id);
+                            return next;
+                          });
+                        }, 200);
+                      }}
+                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[10px] bg-[var(--accent)] px-3 py-1.5 text-[12px] font-medium text-white hover:bg-[var(--accent-hover)] hig-transition"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} />
+                      Restore
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const id = item.tracker.id;
+                        setExitingTrashIds((prev) => new Set(prev).add(id));
+                        window.setTimeout(() => {
+                          permanentlyDeleteTracker(id);
+                          setExitingTrashIds((prev) => {
+                            const next = new Set(prev);
+                            next.delete(id);
+                            return next;
+                          });
+                        }, 200);
+                      }}
+                      aria-label={`Permanently delete ${item.tracker.name}`}
+                      className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-[10px] border border-[var(--border-hairline)] text-[var(--danger)] hover:bg-[var(--bg-hover)] hig-transition"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
     </div>
   );

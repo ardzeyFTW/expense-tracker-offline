@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Menu, Search, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Menu, Search } from 'lucide-react';
 import { useApp } from './context/AppContext';
 import { Sidebar } from './components/layout/Sidebar';
+import { MobileTopNav } from './components/layout/MobileTopNav';
 import { HomeDashboard } from './components/home/HomeDashboard';
 import { TrackerView } from './components/tracker/TrackerView';
 import { EntryInspectorSheet } from './components/tracker/EntryInspectorSheet';
@@ -11,8 +12,22 @@ import { CreateFolderModal } from './components/modals/CreateFolderModal';
 import { GlobalSearchModal } from './components/modals/GlobalSearchModal';
 import type { ActiveView, ExpenseEntry, Folder, Tracker } from './types';
 
+declare global {
+  interface Window {
+    __onAndroidBack?: () => boolean;
+  }
+}
+
+function isSameView(a: ActiveView, b: ActiveView): boolean {
+  if (a.kind !== b.kind) return false;
+  if (a.kind === 'tracker' && b.kind === 'tracker') {
+    return a.trackerId === b.trackerId;
+  }
+  return true;
+}
+
 export default function App() {
-  const { trackers, toast, dismissToast } = useApp();
+  const { trackers, toast, dismissToast, showToast } = useApp();
   const mainRef = useRef<HTMLElement | null>(null);
 
   const [activeView, setActiveView] = useState<ActiveView>({ kind: 'home' });
@@ -30,6 +45,108 @@ export default function App() {
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<ExpenseEntry | null>(null);
   const [prefillDate, setPrefillDate] = useState<string | null>(null);
+
+  // Android back-button state & fresh refs
+  const lastNonSettingsViewRef = useRef<ActiveView>({ kind: 'home' });
+  const lastBackPressRef = useRef<number>(0);
+  const activeViewRef = useRef(activeView);
+  const trackersRef = useRef(trackers);
+  const overlayStateRef = useRef({
+    inspectorOpen,
+    searchOpen,
+    trackerModalOpen,
+    folderModalOpen,
+    sidebarOpen,
+  });
+
+  useEffect(() => {
+    activeViewRef.current = activeView;
+  }, [activeView]);
+
+  useEffect(() => {
+    trackersRef.current = trackers;
+  }, [trackers]);
+
+  useEffect(() => {
+    overlayStateRef.current = {
+      inspectorOpen,
+      searchOpen,
+      trackerModalOpen,
+      folderModalOpen,
+      sidebarOpen,
+    };
+  }, [
+    inspectorOpen,
+    searchOpen,
+    trackerModalOpen,
+    folderModalOpen,
+    sidebarOpen,
+  ]);
+
+  const navigateTo = useCallback((nextView: ActiveView) => {
+    const current = activeViewRef.current;
+    if (isSameView(current, nextView)) return;
+    if (current.kind !== 'settings') {
+      lastNonSettingsViewRef.current = current;
+    }
+    setActiveView(nextView);
+  }, []);
+
+  useEffect(() => {
+    window.__onAndroidBack = () => {
+      const overlays = overlayStateRef.current;
+      if (overlays.inspectorOpen) {
+        setInspectorOpen(false);
+        return true;
+      }
+      if (overlays.searchOpen) {
+        setSearchOpen(false);
+        return true;
+      }
+      if (overlays.trackerModalOpen) {
+        setTrackerModalOpen(false);
+        return true;
+      }
+      if (overlays.folderModalOpen) {
+        setFolderModalOpen(false);
+        return true;
+      }
+      if (overlays.sidebarOpen) {
+        setSidebarOpen(false);
+        return true;
+      }
+
+      if (activeViewRef.current.kind === 'settings') {
+        const prev = lastNonSettingsViewRef.current;
+        const validTrackerIds = new Set(trackersRef.current.map((t) => t.id));
+        const target: ActiveView =
+          prev.kind === 'tracker' && validTrackerIds.has(prev.trackerId)
+            ? prev
+            : { kind: 'home' };
+        lastBackPressRef.current = 0;
+        setActiveView(target);
+        return true;
+      }
+
+      if (activeViewRef.current.kind !== 'home') {
+        lastBackPressRef.current = 0;
+        setActiveView({ kind: 'home' });
+        return true;
+      }
+
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        return false;
+      }
+      lastBackPressRef.current = now;
+      showToast('Press back again to exit');
+      return true;
+    };
+
+    return () => {
+      delete window.__onAndroidBack;
+    };
+  }, [showToast]);
 
   // Reset only the right pane scroll position when switching views
   useEffect(() => {
@@ -95,23 +212,48 @@ export default function App() {
       : activeTracker?.name ?? 'Tracker';
 
   return (
-    <div className="flex h-dvh w-screen overflow-hidden overscroll-none bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div
+      style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), var(--android-status-bar-height, 0px))' }}
+      className="flex h-dvh w-screen overflow-hidden overscroll-none bg-[var(--bg-canvas)] text-[var(--text-primary)]"
+    >
       <Sidebar
         activeView={activeView}
-        onNavigate={setActiveView}
+        onNavigate={navigateTo}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenAuth={() => {}}
         onOpenAccount={() => {}}
         onCreateTracker={handleOpenCreateTracker}
+        onEditTracker={handleOpenEditTracker}
+        onDeletedTracker={(deletedId) => {
+          if (
+            lastNonSettingsViewRef.current.kind === 'tracker' &&
+            lastNonSettingsViewRef.current.trackerId === deletedId
+          ) {
+            lastNonSettingsViewRef.current = { kind: 'home' };
+          }
+          if (activeViewRef.current.kind === 'tracker' && activeViewRef.current.trackerId === deletedId) {
+            setActiveView({ kind: 'home' });
+          }
+        }}
         onCreateFolder={handleOpenCreateFolder}
         onEditFolder={handleOpenEditFolder}
       />
 
       <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Mobile / Portrait Top Bar */}
-        <header className="glass-sidebar z-30 flex min-h-[56px] shrink-0 items-center justify-between border-b border-[var(--border-hairline)] px-4 pt-safe lg:hidden">
+        {/* Phone Top Bar with Switchable Tabs (< md) */}
+        <MobileTopNav
+          activeView={activeView}
+          onNavigate={navigateTo}
+          onOpenMenu={() => setSidebarOpen(true)}
+          onOpenSearch={() => setSearchOpen(true)}
+          onAddEntry={() => handleOpenNewEntry()}
+          onCreateTracker={() => handleOpenCreateTracker(null)}
+        />
+
+        {/* Portrait Tablet Top Bar (md to lg — original unchanged header) */}
+        <header className="glass-sidebar z-30 hidden min-h-[56px] shrink-0 items-center justify-between border-b border-[var(--border-hairline)] px-4 md:flex lg:hidden">
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
@@ -136,8 +278,11 @@ export default function App() {
         {/* Only the right content pane scrolls / stretches */}
         <main
           ref={mainRef}
-          style={{ paddingBottom: 'calc(7rem + env(safe-area-inset-bottom))' }}
-          className="flex-1 overflow-y-auto overscroll-y-auto px-4 pt-6 sm:px-6 lg:px-8"
+          style={{
+            paddingBottom: 'calc(7rem + env(safe-area-inset-bottom))',
+            scrollbarGutter: 'stable',
+          }}
+          className="flex-1 overflow-y-auto overscroll-y-auto px-3 pt-4 sm:px-6 sm:pt-6 lg:px-8"
         >
           {activeView.kind === 'home' && (
             <HomeDashboard
@@ -154,7 +299,16 @@ export default function App() {
               onEditTracker={handleOpenEditTracker}
               onAddEntry={() => handleOpenNewEntry()}
               onEditEntry={handleOpenEditEntry}
-              onDeletedTracker={() => setActiveView({ kind: 'home' })}
+              onDeletedTracker={() => {
+                const deletedId = activeTracker.id;
+                if (
+                  lastNonSettingsViewRef.current.kind === 'tracker' &&
+                  lastNonSettingsViewRef.current.trackerId === deletedId
+                ) {
+                  lastNonSettingsViewRef.current = { kind: 'home' };
+                }
+                setActiveView({ kind: 'home' });
+              }}
             />
           ) : (
             activeView.kind === 'tracker' && (
@@ -181,7 +335,7 @@ export default function App() {
           key={toast.id}
           role="status"
           aria-live="polite"
-          className="hig-animate-toast fixed bottom-6 left-1/2 z-[80] flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-full border border-[var(--border-hairline)] bg-[var(--text-primary)] px-4 py-2.5 text-[13px] font-medium text-[var(--bg-surface)] shadow-xl"
+          className="hig-animate-toast fixed bottom-6 left-1/2 z-[80] flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-4 py-2.5 text-[13px] font-medium text-[var(--text-primary)] shadow-xl"
         >
           <span className="truncate">{toast.message}</span>
           {toast.onUndo && toast.undoLabel && (
@@ -191,19 +345,11 @@ export default function App() {
                 toast.onUndo?.();
                 dismissToast();
               }}
-              className="shrink-0 font-semibold text-[#5AC8FA] hover:underline"
+              className="shrink-0 font-semibold text-[var(--accent)] hover:underline"
             >
               {toast.undoLabel}
             </button>
           )}
-          <button
-            type="button"
-            onClick={dismissToast}
-            aria-label="Dismiss notification"
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full opacity-70 hover:opacity-100"
-          >
-            <X className="h-3.5 w-3.5" strokeWidth={2} />
-          </button>
         </div>
       )}
 

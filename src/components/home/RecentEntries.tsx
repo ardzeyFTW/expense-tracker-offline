@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -19,7 +19,42 @@ interface MonthGroup {
 }
 
 export function RecentEntries({ onEditEntry }: RecentEntriesProps) {
-  const { entries, trackers, folders, settings } = useApp();
+  const { entries, recentlyAddedEntryIds, trackers, folders, settings } = useApp();
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const prevTopsRef = useRef<Map<string, number>>(new Map());
+
+  const recentOrderKey = entries
+    .slice(-15)
+    .map((e) => `${e.id}:${e.date}`)
+    .join(',');
+
+  useLayoutEffect(() => {
+    const container = listRef.current;
+    if (!container) return;
+    const els = container.querySelectorAll<HTMLElement>('[data-recent-entry]');
+    const nextTops = new Map<string, number>();
+
+    els.forEach((el) => {
+      const id = el.dataset.recentEntry!;
+      const rect = el.getBoundingClientRect();
+      if (rect.height === 0) return;
+      nextTops.set(id, rect.top);
+
+      const prevTop = prevTopsRef.current.get(id);
+      if (prevTop !== undefined) {
+        const dy = prevTop - rect.top;
+        if (Math.abs(dy) > 1) {
+          el.style.transition = 'none';
+          el.style.transform = `translateY(${dy}px)`;
+          el.getBoundingClientRect();
+          el.style.transition = 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+          el.style.transform = 'translateY(0)';
+        }
+      }
+    });
+
+    prevTopsRef.current = nextTops;
+  }, [recentOrderKey]);
 
   const trackerMap = useMemo(() => new Map(trackers.map((t) => [t.id, t])), [trackers]);
   const folderMap = useMemo(() => new Map(folders.map((f) => [f.id, f])), [folders]);
@@ -61,9 +96,6 @@ export function RecentEntries({ onEditEntry }: RecentEntriesProps) {
         <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
           Recent Entries
         </h2>
-        <p className="text-[12px] text-[var(--text-secondary)]">
-          Latest expenses across your trackers
-        </p>
       </div>
 
       {monthGroups.length === 0 ? (
@@ -71,7 +103,7 @@ export function RecentEntries({ onEditEntry }: RecentEntriesProps) {
           No entries recorded yet.
         </div>
       ) : (
-        <div className="space-y-5">
+        <div ref={listRef} className="space-y-5">
           {monthGroups.map((monthGroup) => (
             <div key={monthGroup.month}>
               <p className="mb-2 px-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)] tabular-nums">
@@ -100,9 +132,14 @@ export function RecentEntries({ onEditEntry }: RecentEntriesProps) {
                       return (
                         <button
                           key={entry.id}
+                          data-recent-entry={entry.id}
                           type="button"
                           onClick={() => onEditEntry(entry)}
-                          className="group flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left hover:bg-[var(--bg-hover)] hig-transition active:scale-[0.995]"
+                          className={`group flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left transition-[background-color,box-shadow] duration-700 ease-out active:scale-[0.995] ${
+                            recentlyAddedEntryIds.has(entry.id)
+                              ? 'hig-item-enter bg-[var(--accent-soft)] shadow-[inset_3px_0_0_0_var(--accent)]'
+                              : 'hover:bg-[var(--bg-hover)]'
+                          }`}
                         >
                           <div className="flex min-w-0 items-start gap-3">
                             <span
